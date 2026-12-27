@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 ColumnLayout {
-    id:cal;spacing:16
+    id:cal;objectName:"calibration";spacing:16
     property int stage:0
     property bool full:false
     property var referenceScore:null
@@ -80,7 +80,7 @@ ColumnLayout {
         }
         Txt{Layout.fillWidth:true;quiet:true;text:cal.stage===4?(cal.responses<3?"Click the circle "+(3-cal.responses)+" more times with a short pause between clicks.":"Double-click the circle once."):cal.hints[cal.stage]}
         Rectangle{
-            id:field;Layout.fillWidth:true;implicitHeight:290;color:root.bg;radius:14;visible:[1,3,4,5].includes(cal.stage)
+            id:field;objectName:"field";Layout.fillWidth:true;implicitHeight:290;color:root.bg;radius:14;visible:[1,3,4,5].includes(cal.stage)
             property real cx:width*.5
             property real cy:height*.5
             Rectangle{

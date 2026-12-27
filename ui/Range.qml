@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 Rectangle {
-    id:arena
+    id:arena;objectName:"arena"
     property int strength:0
     property int algo:-1
     property real amplitude:0

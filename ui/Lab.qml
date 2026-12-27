@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 ColumnLayout {
-    id:lab;spacing:14
+    id:lab;objectName:"lab";spacing:14
     property int algorithm:bridge.cfg.algorithm
     property int strength:bridge.cfg.strength
     property int amplitude:5
