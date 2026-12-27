@@ -1,10 +1,21 @@
 #include "core/timing.h"
+#include "core/session.h"
 #include "core/profile.h"
 #include <iostream>
 #include <cstdlib>
 using namespace steady;
 #define CHECK(x) do {if(!(x)){std::cerr<<"Failed: "<<#x<<" at "<<__LINE__<<"\n";std::exit(1);}}while(false)
 int main(){
+    using namespace std::chrono_literals;
+    auto start = std::chrono::steady_clock::time_point{};
+    Session trial(true, start), regular(false, start);
+    CHECK(!trial.expired(start+29999ms) && trial.expired(start+30s));
+    CHECK(!regular.expired(start+24h));
+    Settings enabled;
+    enabled.repeats = true;
+    CHECK(!trial.canArm() && !trial.apply(enabled).repeats && !trial.apply(enabled).protect);
+    CHECK(regular.canArm() && regular.apply(enabled).repeats && regular.apply(enabled).protect);
+    CHECK(trial.apply(enabled).strength == enabled.strength);
     Timing times;
     for(int i=0;i<100;++i)times.record(i*1000);
     times.record(1000000);
@@ -27,6 +38,27 @@ int main(){
         CHECK(f.process({42,0},12,s).x==42);
         s.strength=0;CHECK(f.process({4,0},12.002,s).x==4);
         s.strength=.8;s.vertical=0;CHECK(f.process({0,11},12.006,s).y==11);
+    }
+    // A flat input with a deliberate reversal must track both directions.
+    // Replay exactly, including a duplicate timestamp, a gap and a display jump.
+    for(int mode=0; mode<5; ++mode){
+        Settings cfg;
+        cfg.algorithm=mode;
+        Filter first, replay;
+        double turning=0, end=0;
+        for(int i=0;i<=400;++i){
+            const double t=i*.005;
+            const Point raw{100*(1-std::abs(1-t)), 0};
+            auto a=first.process(raw,t,cfg);
+            auto b=replay.process(raw,t,cfg);
+            CHECK(a.x==b.x && a.y==0 && b.y==0);
+            if(i==200)turning=a.x;
+            end=a.x;
+        }
+        CHECK(turning>95 && std::abs(end)<5);
+        CHECK(first.process({18,0},2,cfg).x==18);
+        CHECK(first.process({28,0},2.25,cfg).x==28);
+        CHECK(first.process({-900,0},2.26,cfg).x==-900);
     }
     Pointer p; Settings s;s.repeats=true;
     auto run=[&](Kind k,double t,double x){return p.step(k,{x,0},t,s).kind;};

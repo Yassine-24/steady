@@ -128,7 +128,7 @@ ApplicationWindow {
             spacing:16
             Glyph{name:"lock";size:29;tint:root.accent}
             Txt{text:bridge.allowed?"Ready to try Steady":"Allow cursor control";heavy:true;px:23}
-            Txt{Layout.fillWidth:true;quiet:true;text:bridge.allowed?"Try assistance for 30 seconds. You can pause sooner from the menu bar.":"To stabilize the pointer in other apps, allow Steady in System Settings under Privacy & Security → Accessibility. Reopen Steady if needed. The Lab and calibration work without access."}
+            Txt{Layout.fillWidth:true;quiet:true;text:bridge.allowed?"Try movement smoothing for 30 seconds. You can pause sooner from the menu bar.":"To stabilize the pointer in other apps, allow Steady in System Settings under Privacy & Security → Accessibility. Reopen Steady if needed. The Lab and calibration work without access."}
             RowLayout {
                 Act{text:"Later";onClicked:access.close()}
                 Item{Layout.fillWidth:true}

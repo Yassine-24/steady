@@ -54,11 +54,11 @@ Rectangle {
     }
     ColumnLayout {
         anchors.left:parent.left;anchors.leftMargin:28;anchors.verticalCenter:parent.verticalCenter;spacing:10
-        Txt{px:25;heavy:true;font.letterSpacing:-.6;text:bridge.state===3?"Drag in progress":bridge.state===2?"Click an item to drag":bridge.state?"Assistance is on":"Cursor assistance"}
+        Txt{px:25;heavy:true;font.letterSpacing:-.6;text:bridge.remaining?"Movement trial":bridge.state===3?"Drag in progress":bridge.state===2?"Click an item to drag":bridge.state?"Assistance is on":"Cursor assistance"}
         Txt{px:14;color:root.dark?"#d1e1fc":"#405878";Layout.maximumWidth:parent.parent.width*.51;text:bridge.state===3?"Click to drop, or pause to cancel.":bridge.state?"Press "+root.keys+bridge.cfg.pauseKey+" to pause at any time.":"Steadier movement and more precise clicks."}
         RowLayout{Layout.topMargin:12;spacing:10
             Act{primary:true;text:bridge.state?"Pause":"Enable assistance";symbol:bridge.state?"pause":"power";onClicked:bridge.state?bridge.pause():root.enable(false)}
-            Act{text:bridge.state?(bridge.state>1?"Cancel drag":"Drag next item"):"Try for 30s";onClicked:bridge.state?bridge.arm():root.enable(true)}
+            Act{visible:!bridge.remaining;text:bridge.state?(bridge.state>1?"Cancel drag":"Drag next item"):"Try for 30s";onClicked:bridge.state?bridge.arm():root.enable(true)}
         }
     }
 }

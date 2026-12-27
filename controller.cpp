@@ -109,9 +109,14 @@ QString Controller::timing() const{
         .arg(bucket(stats.medianUs),bucket(stats.p95Us));
 }
 void Controller::updateTray(){
+#ifdef Q_OS_MACOS
+    const QString modifiers = QStringLiteral("    ⌃⌥");
+#else
+    const QString modifiers = QStringLiteral("    Ctrl + Alt + ");
+#endif
     label->setText(status()+"  ·  "+selected);
-    power->setText((state()?"Pause":"Enable assistance")+QString("    Ctrl + Alt + ")+cfg()["pauseKey"].toString());
-    drag->setEnabled(state()>0);drag->setText((state()>1?"Cancel drag":"Drag next item")+QString("    Ctrl + Alt + ")+cfg()["dragKey"].toString());
+    power->setText((state()?"Pause":"Enable assistance")+modifiers+cfg()["pauseKey"].toString());
+    drag->setEnabled(state()>0&&!seconds);drag->setText((state()>1?"Cancel drag":"Drag next item")+modifiers+cfg()["dragKey"].toString());
     tray.setToolTip("Steady • "+status());
 }
 void Controller::refresh(){
@@ -119,12 +124,15 @@ void Controller::refresh(){
     trusted=!testing&&Input::allowed();
     if(before){
         stats=input->metrics();
+        if(state()==5){
+            pause();emit message("Trial finished. Normal pointer control restored.");return;
+        }
         if(!trusted||state()==4||!state()){
             pause();QString notice="Assistance stopped. Check permissions and resume when ready.";
             emit message(notice);tray.showMessage("Steady paused",notice);return;
         }
         if(seconds){
-            seconds=30-int(deadline.elapsed()/1000);
+            seconds=Session::trialSeconds-int(deadline.elapsed()/1000);
             if(seconds<=0){pause();emit message("Trial finished. Normal pointer control restored.");return;}
         }
     }
@@ -136,14 +144,25 @@ void Controller::enable(bool trial){
     if(exercising){emit message("Finish the exercise before enabling assistance.");return;}
     if(!Input::allowed()){emit showWindow();emit needsAccess();return;}
     if(!bound){emit showWindow();emit message("Set available shortcuts in Settings first.");return;}
-    if(!input->start(settings())){emit showWindow();emit message("Couldn’t start. Check Accessibility access and reopen Steady.");return;}
-    seconds=trial?30:0;deadline.restart();stats=input->metrics();updateTray();emit live();
+    if(!input->start(settings(),trial)){
+        emit showWindow();
+#ifdef Q_OS_MACOS
+        emit message("Couldn’t start. Check Accessibility access and reopen Steady.");
+#else
+        emit message("Couldn’t start pointer assistance. Reopen Steady in a standard desktop session.");
+#endif
+        return;
+    }
+    seconds=trial?Session::trialSeconds:0;deadline.restart();stats=input->metrics();updateTray();emit live();
 }
 void Controller::pause(){
     input->stop();stats=input->metrics();stats.state=0;seconds=0;updateTray();emit live();
 }
 void Controller::toggle(){if(state())pause();else enable(false);}
-void Controller::arm(){if(state())input->arm();else emit message("Enable assistance first.");}
+void Controller::arm(){
+    if(seconds){emit message("The trial only adjusts movement. Enable assistance to use drag.");return;}
+    if(state())input->arm();else emit message("Enable assistance first.");
+}
 QVariantList Controller::apply(double x,double y,double seconds,int percent,int algorithm,double hz){
     auto s=settings();s.frequency=hz;s.strength=percent*.01;if(algorithm>=0)s.algorithm=algorithm;
     auto start=std::chrono::steady_clock::now();

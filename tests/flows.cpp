@@ -78,6 +78,16 @@ private slots:
         click("Precision mode");QVERIFY(c.cfg()["precision"].toBool());click("Precision mode");
         click("Double-click protection");QVERIFY(c.cfg()["repeats"].toBool());
         click("Calibrate");auto cal=find("calibration");QVERIFY(cal);
+        click("Start quick");
+        click("Skip hold");
+        auto keyboardArea=find("arena");
+        QVERIFY(keyboardArea);
+        QTRY_VERIFY(keyboardArea->hasActiveFocus());
+        QTest::keyClick(window,Qt::Key_Left);
+        QVERIFY(keyboardArea->property("keyboard").toBool());
+        QTest::keyClick(window,Qt::Key_Escape);
+        QTRY_COMPARE(cal->property("stage").toInt(),0);
+        QVERIFY(c.history().isEmpty());
         click("Start quick");QCOMPARE(cal->property("stage").toInt(),1);
         auto field=find("field");QVERIFY(field);
         QTest::mouseMove(window,pos(field)); QTest::mouseClick(window,Qt::LeftButton,{},pos(field));

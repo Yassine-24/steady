@@ -1,7 +1,5 @@
 """Build a relocatable Apple Silicon preview. Pass build directory, Qt root, destination."""
 from pathlib import Path
-import os
-import re
 import shutil
 import subprocess as sp
 import sys
@@ -59,6 +57,16 @@ with tempfile.TemporaryDirectory() as temp:
     for fw in frameworks.glob('*.framework'):
         if fw.name not in needed:
             shutil.rmtree(fw)
+    inventory = resources/'Dependencies'
+    inventory.mkdir(exist_ok=True)
+    (inventory/'Qt-modules.txt').write_text(
+        'Frameworks and plugins in this build\n\n' +
+        '\n'.join(sorted(needed)) + '\n' +
+        '\n'.join(sorted(str(p.relative_to(plugins)) for p in plugins.rglob('*.dylib'))) +
+        '\n\nThe accompanying Qt SDK inventories also describe components outside this app.\n')
+    for module in ('qtbase', 'qtdeclarative', 'qtsvg'):
+        for manifest in (qt/'sbom').glob(f'{module}-*.spdx.json'):
+            shutil.copy(manifest,inventory)
     for link in contents.rglob('*'):
         if link.is_symlink() and not link.exists():
             sys.exit(f'Broken link: {link}')

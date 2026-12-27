@@ -1,18 +1,18 @@
 #pragma once
-#include "core/engine.h"
+#include "core/session.h"
 #include "core/timing.h"
 #include <functional>
 #include <memory>
 #include <string>
 
 struct Input {
-    // 0 off, 1 on, 2 armed, 3 held, 4 interrupted
+    // 0 off, 1 on, 2 armed, 3 held, 4 interrupted, 5 trial expired
     using Metrics=steady::Timing::Snapshot;
     static bool allowed();
     static void request();
     static bool reducedMotion();
     static void appearance(void *window);
-    virtual bool start(steady::Settings)=0;
+    virtual bool start(steady::Settings, bool trial)=0;
     virtual void configure(steady::Settings)=0;
     virtual void stop()=0;
     virtual void arm()=0;

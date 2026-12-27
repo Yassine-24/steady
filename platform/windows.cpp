@@ -31,6 +31,7 @@ class Windows final: public Input,public QAbstractNativeEventFilter {
     std::atomic<bool> running{false},toggle{false};
     Timing times;
     Pointer pointer;
+    Session policy;
     Settings config,active;
     std::mutex mutex;
     std::thread thread;
@@ -104,8 +105,8 @@ public:
         }
         return true;
     }
-    bool start(Settings s) override{
-        stop();running=true;toggle=false;config=active=s;times.clear();
+    bool start(Settings s, bool trial) override{
+        stop();running=true;toggle=false;policy=Session(trial);config=s;active=policy.apply(config);times.clear();
         std::promise<bool> ready;auto result=ready.get_future();
         thread=std::thread([this,signal=std::move(ready)]() mutable{
             owner=this;
@@ -115,8 +116,9 @@ public:
             if(!hook){running=false;signal.set_value(false);return;}
             state=1;signal.set_value(true);
             while(running){
-                {std::lock_guard guard(mutex);active=config;}
-                if(toggle.exchange(false)){
+                    if(policy.expired()){running=false;state=5;break;}
+                {std::lock_guard guard(mutex);active=policy.apply(config);}
+                if(toggle.exchange(false)&&policy.canArm()){
                     if(pointer.held)cancel();else pointer.armed=!pointer.armed;
                     state=pointer.armed?2:1;
                 }

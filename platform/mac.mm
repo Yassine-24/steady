@@ -32,6 +32,7 @@ class Mac final:public Input {
     std::mutex lock;
     Settings config,active;
     Pointer pointer;
+    Session policy;
     Recovery recovery;
     std::atomic_bool running=false, toggle=false;
     std::atomic_int state=0;
@@ -114,9 +115,9 @@ public:
         }
         return true;
     }
-    bool start(Settings settings) override {
+    bool start(Settings settings, bool trial) override {
         stop(); if(!allowed())return false;
-        running=true;toggle=false;recovery={};config=active=settings;
+        running=true;toggle=false;recovery={};policy=Session(trial);config=settings;active=policy.apply(config);
         times.clear();
         std::promise<bool> ready;
         auto result=ready.get_future();
@@ -132,12 +133,13 @@ public:
                 CGEventTapEnable(tap,true);state=1;
                 signal.set_value(true);
                 while(running){
+                    if(policy.expired()){running=false;state=5;break;}
                     @autoreleasepool{
-                        if(toggle.exchange(false)){
+                        if(toggle.exchange(false)&&policy.canArm()){
                             if(pointer.held)cancel();else pointer.armed=!pointer.armed;
                             state=pointer.armed?2:1;
                         }
-                        {std::lock_guard guard(lock);active=config;}
+                        {std::lock_guard guard(lock);active=policy.apply(config);}
                         CFRunLoopRunInMode(kCFRunLoopDefaultMode,.02,false);
                     }
                 }

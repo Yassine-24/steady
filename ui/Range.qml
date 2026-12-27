@@ -31,7 +31,12 @@ Rectangle {
     Accessible.role:Accessible.Pane
     Accessible.focusable:true
     Accessible.name:"Target "+(hits+1)+" of "+count+". Use the arrows to move and Space to select."
-    Accessible.description:Math.hypot(px-width*goal[0],py-height*goal[1])<=goal[2]?"On target":Math.round(width*goal[0]-px)+" points right, "+Math.round(height*goal[1]-py)+" points down"
+    Accessible.description:{
+        let dx=Math.round(width*goal[0]-px),dy=Math.round(height*goal[1]-py)
+        if(Math.hypot(dx,dy)<=goal[2])return "On target"
+        return [dx?Math.abs(dx)+(dx<0?" points left":" points right"):"",
+                dy?Math.abs(dy)+(dy<0?" points up":" points down"):""].filter(Boolean).join(", ")
+    }
     Keys.onPressed:e=>{
         if(!ready)return
         let dx=(e.key===Qt.Key_Right?1:0)-(e.key===Qt.Key_Left?1:0)
@@ -46,7 +51,12 @@ Rectangle {
     }
     function begin(){
         bridge.resetFilter();hits=attempts=firstHits=0;first=true;started=stamp=0;ready=true
-        keyboard=false;px=rawX=width/2;py=rawY=height/2;forceActiveFocus(Qt.TabFocusReason)
+        keyboard=false;px=rawX=width/2;py=rawY=height/2
+        Qt.callLater(function(){
+            if(!arena.ready||!arena.visible)return
+            if(!arena.started){arena.px=arena.rawX=arena.width/2;arena.py=arena.rawY=arena.height/2}
+            arena.forceActiveFocus(Qt.TabFocusReason)
+        })
     }
     function updatePoint(x,y,now){
         if(!started)started=now
