@@ -21,7 +21,7 @@ cmake -S . -B build -G "Visual Studio 17 2022" -A x64 "-DCMAKE_PREFIX_PATH=$qt"
 if ($LASTEXITCODE) { throw 'Configure failed' }
 cmake --build build --config Release --parallel 4
 if ($LASTEXITCODE) { throw 'Build failed' }
-ctest --test-dir build -C Release --output-on-failure
+ctest --test-dir build -C Release --verbose --output-on-failure
 if ($LASTEXITCODE) { throw 'Tests failed' }
 New-Item -Type Directory -Force dist | Out-Null
 Copy-Item build/Release/Steady.exe dist/

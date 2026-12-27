@@ -86,7 +86,7 @@ ApplicationWindow {
             id:header;height:92;anchors.left:parent.left;anchors.right:parent.right;anchors.leftMargin:parent.pad;anchors.rightMargin:parent.pad
             Txt {anchors.verticalCenter:parent.verticalCenter;anchors.verticalCenterOffset:8;text:root.pages[root.page];px:29;heavy:true;font.letterSpacing:-.8}
             RowLayout{anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter;anchors.verticalCenterOffset:8;spacing:14
-                Txt {text:bridge.profile;quiet:true;Layout.preferredWidth:Math.min(175,implicitWidth+6);elide:Text.ElideRight;maximumLineCount:1}
+                Txt {text:bridge.profile;quiet:true;Layout.preferredWidth:Math.min(175,implicitWidth+6);wrapMode:Text.NoWrap;elide:Text.ElideRight;maximumLineCount:1}
                 Rectangle {
                     implicitWidth:tag.implicitWidth+24;implicitHeight:32;radius:16;color:root.panel;border.color:root.edge
                     Row{anchors.centerIn:parent;id:tag;spacing:7

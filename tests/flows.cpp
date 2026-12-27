@@ -36,7 +36,9 @@ class Flows: public QObject {
             const auto goal=field->property("goal").value<QJSValue>().toVariant().toList();
             QVERIFY(goal.size()==3);
             auto pt=pos(field,goal[0].toDouble(),goal[1].toDouble());
-            QTest::mouseMove(window,pt);QTest::qWait(140);
+            QTest::mouseMove(window,pt); QTest::qWait(180);
+            if(std::hypot(field->property("px").toDouble()-field->width()*goal[0].toDouble(),field->property("py").toDouble()-field->height()*goal[1].toDouble())>16)
+                qWarning()<<"Target"<<i<<"cursor at"<<field->property("px")<<field->property("py")<<"expected"<<pt<<"field"<<field->size();
             QTest::mouseClick(window,Qt::LeftButton,{},pt);
             if(i<n-1)QCOMPARE(field->property("hits").toInt(),i+1);
         }
@@ -73,7 +75,7 @@ private slots:
         click("Calibrate");auto cal=find("calibration");QVERIFY(cal);
         click("Start quick");QCOMPARE(cal->property("stage").toInt(),1);
         auto field=find("field");QVERIFY(field);
-        QTest::mouseClick(window,Qt::LeftButton,{},pos(field));
+        QTest::mouseMove(window,pos(field)); QTest::mouseClick(window,Qt::LeftButton,{},pos(field));
         QTRY_COMPARE_WITH_TIMEOUT(cal->property("stage").toInt(),2,11500);
         targets(6);QCOMPARE(cal->property("stage").toInt(),6);
         targets(6);QCOMPARE(cal->property("stage").toInt(),7);
@@ -81,7 +83,7 @@ private slots:
         click("Save B");QCOMPARE(c.history().size(),1);QCOMPARE(c.cfg()["strength"].toInt(),10);
         click("Calibration");cal=find("calibration");QVERIFY(cal);click("Start full");
         field=find("field");QVERIFY(field);
-        QTest::mouseClick(window,Qt::LeftButton,{},pos(field));
+        QTest::mouseMove(window,pos(field)); QTest::mouseClick(window,Qt::LeftButton,{},pos(field));
         QTRY_COMPARE_WITH_TIMEOUT(cal->property("stage").toInt(),2,11500);
         targets(6);QCOMPARE(cal->property("stage").toInt(),3);
         QTest::qWait(120);

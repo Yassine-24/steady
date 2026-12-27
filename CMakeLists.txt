@@ -41,7 +41,7 @@ qt_add_resources(Steady views PREFIX "/" FILES ${ui_files})
 add_test(NAME ui COMMAND Steady --check)
 set_tests_properties(ui PROPERTIES TIMEOUT 40)
 
-qt_add_executable(flow_tests tests/flows.cpp controller.cpp controller.h ${platform})
+add_executable(flow_tests tests/flows.cpp controller.cpp controller.h ${platform})
 target_include_directories(flow_tests PRIVATE .)
 target_link_libraries(flow_tests PRIVATE Qt6::Widgets Qt6::Quick Qt6::QuickControls2 Qt6::Svg Qt6::Test)
 if(APPLE)

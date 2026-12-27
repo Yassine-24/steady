@@ -17,11 +17,16 @@ ColumnLayout {
     property int drops:0
     property double start:0
     property int remainingTime:10
-    property string comfort:""
+    property bool skipped:false
     property bool lag:false
     property var titles:["","Resting stability","Point and click","Trace the line","Click stability","Drag and drop","Setting A","Setting B","Which felt better?"]
     property var hints:["","Click the center, then hold the pointer as still as feels comfortable for 10 seconds.","Click the rings using your usual movement. The small dot marks your position.","Click the filled circle, follow the line without holding down the button, then click the ring.","","Drag the filled circle into the ring and release. Try it twice.","Use the small dot to click the rings. Notice how it feels when you change direction.","Repeat the same exercise with the second setting. You decide which to keep.","Choose the setting you feel most comfortable using. You can also keep your original settings."]
-    function leave(){rest.stop();root.session=false;bridge.clearSamples();stage=0;start=0;line=0;responses=0;drops=0;failed=0;slip=0;deviation=0;lag=false;remainingTime=10;trace.tracing=false;referenceScore=a=b=null}
+    function leave(){rest.stop();skipped=false;root.session=false;bridge.clearSamples();stage=0;start=0;line=0;responses=0;drops=0;failed=0;slip=0;deviation=0;lag=false;remainingTime=10;trace.tracing=false;referenceScore=a=b=null}
+    function interruptHold(){
+        if(!rest.running)return
+        rest.stop();remainingTime=10;bridge.clearSamples();root.say("Hold interrupted. Click Start when ready.")
+    }
+    Connections {target:root;function onActiveChanged(){if(!root.active)cal.interruptHold()}}
     function begin(comprehensive){
         leave();bridge.pause();root.session=true;full=comprehensive;stage=1
     }
@@ -33,6 +38,7 @@ ColumnLayout {
     function save(which){
         let chosen=which==="A"?fit.a:fit.b
         let note="Chose "+which+"  ·  "+fit.rms.toFixed(1)+" pt resting variation"
+        if(skipped)note="Chose "+which+"  ·  Resting exercise skipped"
         if(fit.hz)note+="  ·  "+fit.hz.toFixed(1)+" Hz peak"
         if(full)note+="  ·  "+failed+" missed drops  ·  "+slip.toFixed(1)+" pt click slip"
         if(lag)note+="  ·  Delay noticed"
@@ -91,7 +97,7 @@ ColumnLayout {
                 function textForAction(){return cal.stage===1?"Start resting test":"Click stability target"}
             }
             MouseArea{
-                id:hold;anchors.fill:parent;visible:spot.visible;hoverEnabled:true;property real dx;property real dy;property bool valid:false
+                id:hold;anchors.fill:parent;onExited:cal.interruptHold();visible:spot.visible;hoverEnabled:true;property real dx;property real dy;property bool valid:false
                 onPressed:e=>{
                     valid=Math.hypot(e.x-field.cx,e.y-field.cy)<47
                     if(!valid)return
@@ -105,6 +111,7 @@ ColumnLayout {
             }
             Timer{id:rest;interval:10;repeat:true
                 onTriggered:{
+
                     let elapsed=(Date.now()-cal.start)/1000
                     bridge.sample(hold.mouseX,hold.mouseY,elapsed);cal.remainingTime=Math.max(0,Math.ceil(10-elapsed))
                     if(elapsed>=10){stop();cal.trial(2)}
@@ -188,6 +195,7 @@ ColumnLayout {
         RowLayout{
             Act{text:cal.stage===8?"Keep original settings":"Exit exercise";onClicked:cal.leave()}
             Act{visible:cal.stage>0&&cal.stage<8;text:"Restart";plain:true;onClicked:cal.begin(cal.full)}
+            Act{visible:cal.stage===1;text:"Skip hold";plain:true;onClicked:{rest.stop();bridge.clearSamples();cal.skipped=true;cal.trial(2)}}
             Act{visible:cal.stage>=3&&cal.stage<=5;text:"Skip to comparison";plain:true;onClicked:{cal.full=false;cal.compare()}}
         }
     }

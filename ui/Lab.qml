@@ -85,7 +85,7 @@ ColumnLayout {
             columns:3;Layout.fillWidth:true;columnSpacing:18
             Repeater{model:[["Oscillation removed",lab.amplitude?lab.jitter.toFixed(1)+"%":"—"],["Simulated delay",lab.lag.toFixed(1)+" ms"],["Filter compute",lab.us.toFixed(2)+" µs"]]
                 delegate:ColumnLayout{
-                    required property var modelData;Layout.fillWidth:true;Layout.preferredWidth:1;spacing:3
+                    required property var modelData;Layout.fillWidth:true;Layout.preferredWidth:180;spacing:3
                     Txt{text:modelData[0];quiet:true;px:13}
                     Txt{text:modelData[1];heavy:true;px:19}
                 }}
@@ -109,7 +109,7 @@ ColumnLayout {
     }
     Card{
         visible:lab.trial;Layout.fillWidth:true
-        Txt{text:"Click each ring with the dark or light dot";heavy:true;px:19}
+        Txt{text:"Click each ring with the pointer dot";heavy:true;px:19}
         Txt{text:range.hits+" of 8 targets   ·   "+(range.attempts-range.hits)+" misses   ·   "+range.micros.toFixed(2)+" µs last filter step";quiet:true}
         Range{id:range;Layout.fillWidth:true;implicitHeight:310;strength:lab.strength;algo:lab.algorithm;amplitude:lab.amplitude;hz:lab.hz
             onComplete:score=>{
