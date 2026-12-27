@@ -129,6 +129,7 @@ void Controller::refresh(){
 }
 void Controller::enable(bool trial){
     if(testing)return;
+    if(exercising){emit message("Finish the exercise before enabling assistance.");return;}
     if(!Input::allowed()){emit showWindow();emit needsAccess();return;}
     if(!bound){emit showWindow();emit message("Set available shortcuts in Settings first.");return;}
     if(!input->start(settings())){emit showWindow();emit message("Couldn’t start. Check Accessibility access and reopen Steady.");return;}
@@ -139,8 +140,8 @@ void Controller::pause(){
 }
 void Controller::toggle(){if(state())pause();else enable(false);}
 void Controller::arm(){if(state())input->arm();else emit message("Enable assistance first.");}
-QVariantList Controller::apply(double x,double y,double seconds,int percent,int algorithm){
-    auto s=settings();s.strength=percent*.01;if(algorithm>=0)s.algorithm=algorithm;
+QVariantList Controller::apply(double x,double y,double seconds,int percent,int algorithm,double hz){
+    auto s=settings();s.frequency=hz;s.strength=percent*.01;if(algorithm>=0)s.algorithm=algorithm;
     auto start=std::chrono::steady_clock::now();
     auto p=preview.process({x,y},seconds,s);
     return {p.x,p.y,std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now()-start).count()};

@@ -24,12 +24,13 @@ ApplicationWindow {
     readonly property var icons:["home","wave","mouse","target","lab","chart","person","sliders"]
     property string notice:""
     property bool session:false
+    onSessionChanged:bridge.session(session)
     color:bg
     function say(t){notice=t;hideNote.restart()}
     function reveal(){show();raise();requestActivate()}
     function enable(trial){if(!bridge.allowed)access.open();else bridge.enable(trial)}
     function select(i){if(i!==page){if(session){say("Finish or exit this exercise first.");return} page=i}}
-    onClosing:function(e){if(session){session=false;page=0} if(bridge.state>1)bridge.pause()}
+    onClosing:function(e){if(session){body.item.leave();page=0} if(bridge.state>1)bridge.pause()}
     Connections {
         target:bridge
         function onNeedsAccess(){access.open()}
@@ -85,7 +86,7 @@ ApplicationWindow {
             id:header;height:92;anchors.left:parent.left;anchors.right:parent.right;anchors.leftMargin:parent.pad;anchors.rightMargin:parent.pad
             Txt {anchors.verticalCenter:parent.verticalCenter;anchors.verticalCenterOffset:8;text:root.pages[root.page];px:29;heavy:true;font.letterSpacing:-.8}
             RowLayout{anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter;anchors.verticalCenterOffset:8;spacing:14
-                Txt {text:bridge.profile;quiet:true;Layout.maximumWidth:175;elide:Text.ElideRight;maximumLineCount:1}
+                Txt {text:bridge.profile;quiet:true;Layout.preferredWidth:Math.min(175,implicitWidth+6);elide:Text.ElideRight;maximumLineCount:1}
                 Rectangle {
                     implicitWidth:tag.implicitWidth+24;implicitHeight:32;radius:16;color:root.panel;border.color:root.edge
                     Row{anchors.centerIn:parent;id:tag;spacing:7

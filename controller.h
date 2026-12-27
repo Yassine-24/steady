@@ -22,10 +22,11 @@ class Controller: public QObject {
     QSystemTrayIcon tray;
     QAction *power,*drag,*label;
     QString file,selected="Everyday";
-    QVariantMap records, prefs;
+    QVariantMap records;
     QTimer poll;
     QElapsedTimer deadline;
     int seconds=0;
+    bool exercising=false;
     bool trusted=false,bound=false,testing;
     steady::Filter preview;
     std::vector<steady::Sample> samples;
@@ -62,8 +63,9 @@ public:
     Q_INVOKABLE void pause();
     Q_INVOKABLE void arm();
     Q_INVOKABLE void toggle();
+    Q_INVOKABLE void session(bool value){exercising=value;if(value)pause();}
     Q_INVOKABLE void resetFilter(){preview.reset();}
-    Q_INVOKABLE QVariantList apply(double x,double y,double seconds,int percent,int algorithm=-1);
+    Q_INVOKABLE QVariantList apply(double x,double y,double seconds,int percent,int algorithm=-1,double hz=6);
     Q_INVOKABLE void clearSamples(){samples.clear();preview.reset();}
     Q_INVOKABLE void sample(double x,double y,double t);
     Q_INVOKABLE QVariantMap fit(double miss,double deviation,double slip);

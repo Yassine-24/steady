@@ -7,7 +7,7 @@ int main(){
     std::vector<Sample> samples;
     for(int i=0;i<1000;i++)samples.push_back({{5*std::sin(2*std::numbers::pi*6*i/100.),0},i/100.});
     auto fit=evaluate(samples,.1,0,1);CHECK(std::abs(fit.hz-6)<.2);CHECK(fit.steady>fit.responsive);
-    for(int a=0;a<4;++a){
+    for(int a=0;a<5;++a){
         Filter f;Settings s;s.algorithm=a;
         double energy=0,source=0;
         for(auto v:samples){
@@ -15,6 +15,7 @@ int main(){
             CHECK(std::isfinite(p.x)&&p.y==0);source+=v.point.x*v.point.x;energy+=p.x*p.x;
         }
         CHECK(a==3?energy==source:energy<source);
+        if(a==4){double reduction=100*(1-std::sqrt(energy/source));std::cout<<"Matched 6 Hz reduction: "<<reduction<<"%\n";CHECK(reduction>70); }
         CHECK(f.process({42,0},12,s).x==42);
         s.strength=0;CHECK(f.process({4,0},12.002,s).x==4);
         s.strength=.8;s.vertical=0;CHECK(f.process({0,11},12.006,s).y==11);

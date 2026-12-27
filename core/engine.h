@@ -16,10 +16,11 @@ struct Point {
 struct Settings {
     double strength=.55, horizontal=1, vertical=1, lockRadius=5, repeatMs=85;
     bool precision=false, protect=true, repeats=false;
+    double frequency=6;
     int algorithm=0; // adaptive, exponential, moving average, pass through
 };
 class Filter {
-    Point last{}, out{}, velocity{};
+    Point last{}, out{}, velocity{},low{},band{};
     double stamp=-1;
     std::array<Point,12> samples{};
     int index=0;
@@ -28,7 +29,7 @@ public:
     Point process(Point input,double t,const Settings& s){
         double dt=t-stamp;
         if(stamp<0 || dt<=0 || dt>.12 || (input-last).length()>220){
-            samples.fill(input); velocity={}; stamp=t; return out=last=input;
+            low=input;band={};samples.fill(input); velocity={}; stamp=t; return out=last=input;
         }
         dt=std::max(dt,0.0001);
         velocity=velocity+((input-last)*(1/dt)-velocity)*(dt/(.045+dt));
@@ -36,6 +37,17 @@ public:
         auto k=std::clamp(s.strength+(s.precision?.16:0),0.,1.);
         samples[index]=input; index=(index+1)%int(samples.size());
         if(s.algorithm==3 || k==0)return out=input;
+        // Lab only. A trapezoidal state-variable notch uses the actual sample interval.
+        // Damping scales with the center frequency to limit lag on slow sweeps.
+        if(s.algorithm==4){
+            auto hz=std::clamp(s.frequency,1.,12.);
+            double g=std::tan(std::numbers::pi*std::min(.4,hz*dt));
+            double damping=.012*2*std::numbers::pi*hz;
+            auto v=(band+(input-low)*g)*(1./(1+g*(g+damping)));
+            low=low+v*(2*g);band=v*2-band;
+            auto cut=v*(damping*std::min(1.,k*1.65));
+            return out={input.x-cut.x*s.horizontal,input.y-cut.y*s.vertical};
+        }
         Point mean{};
         int n=std::clamp(int(std::round(.036/dt)),2,12);
         if(s.algorithm==2)for(int i=1;i<=n;++i)mean=mean+samples[(index+12-i)%12]*(1./n);

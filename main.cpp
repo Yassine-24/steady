@@ -29,7 +29,7 @@ int main(int argc,char **argv){
     QObject::connect(&app,&QApplication::aboutToQuit,&controller,&Controller::pause);
     if(test){
         const bool gallery=args.contains("--gallery");
-        if(args.contains("--dark"))controller.set("theme",2);
+        if(args.contains("--light"))controller.set("theme",1);if(args.contains("--dark"))controller.set("theme",2);
         if(args.contains("--large"))controller.set("large",true);
         if(args.contains("--small"))window->resize(window->minimumSize());
         auto timer=new QTimer(&app);
