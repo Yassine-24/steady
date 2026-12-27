@@ -14,7 +14,7 @@ The automated tests cover logic and in-window interactions. The following checks
 
 Run a release build on the development Mac and older Apple Silicon, preferably a base M1. Include Sonoma 14.4, both devices, slow aiming, fast sweeps and reversals with the dashboard open and closed.
 
-1. Measure callback entry to corrected event ready for return. Require every valid sample below 1 ms. Record count, median, p95, maximum, and breaches. The Activity view shows count, maximum and breaches. Collect the distribution separately during instrumented testing.
+1. Measure callback entry to corrected event ready for return. Require every valid sample below 1 ms. Record count, median, p95, maximum, and breaches. The Activity view shows counts, peak, breaches and percentile bounds in 1 µs buckets. It groups values at or above 1 ms together.
 2. Film physical input and visible pointer motion together at high frame rate. Compare matched movements with assistance on and off. Added delay must be under 25 ms. Recheck borderline measurements with better time resolution. Lab estimates alone cannot verify this.
 3. Target over 70% reduction of simulated periodic motion, under 2% average CPU and under 100 MB of memory. Report the filter and input parameters. A notch matched to a simulation does not establish performance on other trajectories.
 4. With consenting testers, compare the selected profile and assistance off on fresh targets. Record misses, completion time, successful drops, comfort and preference. Check keyboard navigation, VoiceOver, larger text, reduced motion and contrast.

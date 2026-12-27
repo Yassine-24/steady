@@ -32,8 +32,13 @@ class Flows: public QObject {
     }
     void targets(int n){
         auto field=find("arena");QVERIFY(field);
+        // The stage changes immediately. Qt Quick lays out the newly visible
+        // field on the next frame. Do not aim using the previous stage’s size.
+        QTRY_VERIFY_WITH_TIMEOUT(field->width()>400&&field->height()>200,2000);
+        QTest::qWait(80);
         for(int i=0;i<n;i++){
-            const auto goal=field->property("goal").value<QJSValue>().toVariant().toList();
+            const auto value=field->property("goal");
+            const auto goal=value.canConvert<QJSValue>()?value.value<QJSValue>().toVariant().toList():value.toList();
             QVERIFY(goal.size()==3);
             auto pt=pos(field,goal[0].toDouble(),goal[1].toDouble());
             QTest::mouseMove(window,pt); QTest::qWait(180);

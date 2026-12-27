@@ -102,7 +102,11 @@ QString Controller::status() const{
     switch(state()){case 1:return seconds?"Trial active":"Active";case 2:return "Ready to drag";case 3:return "Dragging";default:return "Paused";}
 }
 QString Controller::timing() const{
-    return stats.events?QString("%1 events   ·   %2 ms peak   ·   %3 over limit").arg(stats.events).arg(stats.worstNs/1e6,0,'f',3).arg(stats.breaches):"No events measured yet";
+    if(!stats.events)return "No events measured yet";
+    auto bucket=[](quint64 us){return us>1000?QStringLiteral("≥1 ms"):QStringLiteral("<%1 µs").arg(us);};
+    return QStringLiteral("%1 events   ·   %2 ms peak   ·   %3 over limit\nMedian %4   ·   95th percentile %5")
+        .arg(stats.events).arg(stats.worstNs/1e6,0,'f',3).arg(stats.breaches)
+        .arg(bucket(stats.medianUs),bucket(stats.p95Us));
 }
 void Controller::updateTray(){
     label->setText(status()+"  ·  "+selected);
@@ -136,7 +140,7 @@ void Controller::enable(bool trial){
     seconds=trial?30:0;deadline.restart();stats=input->metrics();updateTray();emit live();
 }
 void Controller::pause(){
-    input->stop();stats.state=0;seconds=0;updateTray();emit live();
+    input->stop();stats=input->metrics();stats.state=0;seconds=0;updateTray();emit live();
 }
 void Controller::toggle(){if(state())pause();else enable(false);}
 void Controller::arm(){if(state())input->arm();else emit message("Enable assistance first.");}

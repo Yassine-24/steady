@@ -35,7 +35,7 @@ class Mac final:public Input {
     Recovery recovery;
     std::atomic_bool running=false, toggle=false;
     std::atomic_int state=0;
-    std::atomic_ullong count=0,worst=0,breaches=0;
+    Timing times;
     EventHotKeyRef keys[2]{};
     EventHandlerRef handler=nullptr;
     std::function<void(bool)> shortcut;
@@ -71,6 +71,7 @@ class Mac final:public Input {
         return static_cast<Mac*>(data)->handle(type,event);
     }
     CGEventRef handle(CGEventType type,CGEventRef event){
+        auto begin=Clock::now();
         if(type==kCGEventTapDisabledByTimeout||type==kCGEventTapDisabledByUserInput){
             bool drag=pointer.dragging();
             cancel();
@@ -82,7 +83,6 @@ class Mac final:public Input {
         }
         if(!running||!event||CGEventGetIntegerValueField(event,kCGEventSourceUserData)==marker)return event;
         if(CGEventGetIntegerValueField(event,kCGMouseEventSubtype)!=kCGEventMouseSubtypeDefault)return event;
-        auto begin=Clock::now();
         Kind kind=type==kCGEventLeftMouseDown?Kind::down:type==kCGEventLeftMouseUp?Kind::up:
                   type==kCGEventLeftMouseDragged?Kind::drag:Kind::move;
         auto pos=CGEventGetLocation(event);
@@ -94,8 +94,7 @@ class Mac final:public Input {
             CGEventSetLocation(event,{action.point.x,action.point.y});
         }
         auto ns=std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now()-begin).count();
-        ++count;if(ns>=1000000)++breaches;
-        if(ns>static_cast<long long>(worst.load()))worst=ns;
+        times.record(ns);
         return event;
     }
 public:
@@ -118,7 +117,7 @@ public:
     bool start(Settings settings) override {
         stop(); if(!allowed())return false;
         running=true;toggle=false;recovery={};config=active=settings;
-        count=worst=breaches=0;
+        times.clear();
         std::promise<bool> ready;
         auto result=ready.get_future();
         thread=std::thread([this,signal=std::move(ready)]() mutable {
@@ -152,7 +151,7 @@ public:
     void configure(Settings s) override {std::lock_guard guard(lock);config=s;}
     void stop() override {running=false;if(thread.joinable())thread.join();state=0;}
     void arm() override {if(running)toggle=true;}
-    Metrics metrics() override {return {state,count,worst,breaches};}
+    Metrics metrics() override {return times.snapshot(state);}
 };
 }
 std::unique_ptr<Input> Input::create(){return std::make_unique<Mac>();}

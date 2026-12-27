@@ -1,14 +1,13 @@
 #pragma once
 #include "core/engine.h"
+#include "core/timing.h"
 #include <functional>
 #include <memory>
 #include <string>
 
 struct Input {
-    struct Metrics {
-        int state=0; // 0 off, 1 on, 2 armed, 3 held, 4 interrupted
-        unsigned long long events=0, worstNs=0, breaches=0;
-    };
+    // 0 off, 1 on, 2 armed, 3 held, 4 interrupted
+    using Metrics=steady::Timing::Snapshot;
     static bool allowed();
     static void request();
     static bool reducedMotion();

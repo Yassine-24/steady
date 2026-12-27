@@ -27,7 +27,7 @@ Rectangle {
     property bool ready:false
     signal complete(var score)
     color:root.bg;radius:14;clip:true;border.color:activeFocus?root.accent:root.edge;border.width:activeFocus?2:1
-    activeFocusOnTab:ready
+    activeFocusOnTab:true
     Accessible.role:Accessible.Pane
     Accessible.focusable:true
     Accessible.name:"Target "+(hits+1)+" of "+count+". Use the arrows to move and Space to select."
@@ -60,7 +60,7 @@ Rectangle {
     function press(x,y){
         if(!ready)return
         let now=Date.now()
-        if(!started)updatePoint(x,y,now)
+        if(!started||(!keyboard&&(rawX!==x||rawY!==y)))updatePoint(x,y,now)
         attempts++
         if(Math.hypot(px-width*goal[0],py-height*goal[1])<=goal[2]){
             if(first)firstHits++

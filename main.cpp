@@ -25,7 +25,7 @@ int main(int argc,char **argv){
     engine.load(QUrl("qrc:/ui/Main.qml"));
     if(engine.rootObjects().isEmpty())return 1;
     auto window=qobject_cast<QQuickWindow*>(engine.rootObjects().first());
-    Input::appearance(reinterpret_cast<void*>(window->winId()));
+    if (QGuiApplication::platformName()=="cocoa") Input::appearance(reinterpret_cast<void*>(window->winId()));
     QObject::connect(&app,&QApplication::aboutToQuit,&controller,&Controller::pause);
     if(test){
         const bool gallery=args.contains("--gallery");

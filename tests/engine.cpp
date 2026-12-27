@@ -1,9 +1,17 @@
+#include "core/timing.h"
 #include "core/profile.h"
 #include <iostream>
 #include <cstdlib>
 using namespace steady;
 #define CHECK(x) do {if(!(x)){std::cerr<<"Failed: "<<#x<<" at "<<__LINE__<<"\n";std::exit(1);}}while(false)
 int main(){
+    Timing times;
+    for(int i=0;i<100;++i)times.record(i*1000);
+    times.record(1000000);
+    auto report=times.snapshot(1);
+    CHECK(report.events==101&&report.breaches==1&&report.worstNs==1000000);
+    CHECK(report.medianUs==51&&report.p95Us==96);
+    times.clear();CHECK(!times.snapshot(0).events);
     std::vector<Sample> samples;
     for(int i=0;i<1000;i++)samples.push_back({{5*std::sin(2*std::numbers::pi*6*i/100.),0},i/100.});
     auto fit=evaluate(samples,.1,0,1);CHECK(std::abs(fit.hz-6)<.2);CHECK(fit.steady>fit.responsive);

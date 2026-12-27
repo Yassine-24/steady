@@ -29,7 +29,7 @@ class Windows final: public Input,public QAbstractNativeEventFilter {
     std::function<void(bool)> hotkey;
     std::atomic<int> state{0};
     std::atomic<bool> running{false},toggle{false};
-    std::atomic_ullong count{0},peak{0},breaches{0};
+    Timing times;
     Pointer pointer;
     Settings config,active;
     std::mutex mutex;
@@ -63,8 +63,7 @@ class Windows final: public Input,public QAbstractNativeEventFilter {
                 auto before=Clock::now();
                 auto suppress=self->handle(message,event,before);
                 auto elapsed=std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now()-before).count();
-                ++self->count;if(elapsed>=1000000)++self->breaches;
-                if(elapsed>static_cast<long long>(self->peak.load()))self->peak=elapsed;
+                self->times.record(elapsed);
                 if(suppress)return 1;
             }
         }
@@ -106,7 +105,7 @@ public:
         return true;
     }
     bool start(Settings s) override{
-        stop();running=true;toggle=false;config=active=s;count=peak=breaches=0;
+        stop();running=true;toggle=false;config=active=s;times.clear();
         std::promise<bool> ready;auto result=ready.get_future();
         thread=std::thread([this,signal=std::move(ready)]() mutable{
             owner=this;
@@ -132,7 +131,7 @@ public:
     }
     void arm() override{if(running)toggle=true;}
     void configure(Settings s) override{std::lock_guard guard(mutex);config=s;}
-    Metrics metrics() override{return {state,count,peak,breaches};}
+    Metrics metrics() override{return times.snapshot(state);}
     void stop() override{running=false;if(thread.joinable())thread.join();state=0;}
 };
 }

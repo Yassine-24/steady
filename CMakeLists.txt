@@ -48,5 +48,6 @@ if(APPLE)
     target_link_libraries(flow_tests PRIVATE "-framework AppKit" "-framework ApplicationServices" "-framework Carbon")
 endif()
 qt_add_resources(flow_tests testviews PREFIX "/" FILES ${ui_files})
-add_test(NAME flows COMMAND flow_tests)
+add_test(NAME flows COMMAND ${CMAKE_COMMAND}
+    -DPROGRAM=$<TARGET_FILE:flow_tests> -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/report.cmake)
 set_tests_properties(flows PROPERTIES TIMEOUT 70)
