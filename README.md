@@ -53,3 +53,9 @@ The C++20 engine in `core/` accepts timestamped coordinates. The Qt interface an
 ## Release status
 
 See [validation](VALIDATION.md) for the manual checks and acceptance criteria. No clinical or real-world efficacy claim is made. A project license and third-party notices need confirmation before general distribution. Qt is a separate dependency with [module-specific terms](https://doc.qt.io/qt-6/licensing.html).
+
+## Windows preview
+
+Use Visual Studio 2022 with the Desktop C++ workload, CMake, PowerShell and 7-Zip. Run `./scripts/build_windows.ps1` at the repository root. With no QT_ROOT it downloads and verifies pinned Qt 6.12.1 MSVC archives. The script builds the x64 desktop app, runs the same engine and window tests, and checks the packaged executable in dist.
+
+Use Ctrl + Alt + S to pause and Ctrl + Alt + D to arm a drag. The Win32 adapter is experimental. Work in ordinary desktop windows. Windows can restrict input to elevated windows and silently remove stalled hooks. Mouse and precision touchpad checks, scaled displays, Narrator, recovery and latency still need Windows hardware validation. The build workflow does not publish a release.
