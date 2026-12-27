@@ -51,3 +51,12 @@ qt_add_resources(flow_tests testviews PREFIX "/" FILES ${ui_files})
 add_test(NAME flows COMMAND ${CMAKE_COMMAND}
     -DPROGRAM=$<TARGET_FILE:flow_tests> -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/report.cmake)
 set_tests_properties(flows PROPERTIES TIMEOUT 70)
+
+# A hosted runner may have no interactive desktop. Keep both the application
+# and the packaged smoke test on the native platform. Only QtTest uses a
+# virtual screen, so the same exposure and pointer assertions still run.
+option(STEADY_OFFSCREEN_FLOWS "Run the Qt interaction suite on a virtual screen" OFF)
+if(STEADY_OFFSCREEN_FLOWS)
+    set_tests_properties(flows PROPERTIES ENVIRONMENT
+        "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+endif()

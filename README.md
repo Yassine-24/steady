@@ -31,7 +31,7 @@ ctest --test-dir build --output-on-failure
 open build/Steady.app
 ```
 
-The GUI tests need a desktop session. They use disposable profiles and send events to the Qt test window only. A separate process can run the packaged screen check with `Steady.app/Contents/MacOS/Steady --check`.
+The GUI tests use disposable profiles and send events to the Qt test window only. Set `-DSTEADY_OFFSCREEN_FLOWS=ON` at configure time to run the interaction suite on a virtual screen, as in Windows CI. The app startup and packaged smoke checks still use the native platform. A separate process can run the packaged screen check with `Steady.app/Contents/MacOS/Steady --check`.
 
 Create a local, ad-hoc signed preview with the official Qt SDK and Python 3. The destination must be new.
 

@@ -17,7 +17,8 @@ if (!$qt) {
 $env:PATH = "$qt/bin;$env:PATH"
 $env:QSG_RHI_BACKEND = 'd3d11'
 $env:QT_QUICK_BACKEND = 'software'
-cmake -S . -B build -G "Visual Studio 17 2022" -A x64 "-DCMAKE_PREFIX_PATH=$qt"
+$offscreen = if ($env:GITHUB_ACTIONS -eq 'true') { 'ON' } else { 'OFF' }
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64 "-DCMAKE_PREFIX_PATH=$qt" "-DSTEADY_OFFSCREEN_FLOWS=$offscreen"
 if ($LASTEXITCODE) { throw 'Configure failed' }
 cmake --build build --config Release --parallel 4
 if ($LASTEXITCODE) { throw 'Build failed' }
