@@ -40,6 +40,12 @@ file(GLOB ui_files RELATIVE "${PROJECT_SOURCE_DIR}" CONFIGURE_DEPENDS ui/*.qml a
 qt_add_resources(Steady views PREFIX "/" FILES ${ui_files})
 add_test(NAME ui COMMAND Steady --check)
 set_tests_properties(ui PROPERTIES TIMEOUT 40)
+if(APPLE)
+    add_test(NAME window_lifecycle COMMAND Steady --window-check)
+    set_tests_properties(window_lifecycle PROPERTIES TIMEOUT 35)
+    # Both tests exercise focus and window visibility.
+    set_tests_properties(window_lifecycle ui PROPERTIES RESOURCE_LOCK desktop)
+endif()
 
 add_executable(flow_tests tests/flows.cpp controller.cpp controller.h ${platform})
 target_include_directories(flow_tests PRIVATE .)
@@ -59,4 +65,8 @@ option(STEADY_OFFSCREEN_FLOWS "Run the Qt interaction suite on a virtual screen"
 if(STEADY_OFFSCREEN_FLOWS)
     set_tests_properties(flows PROPERTIES ENVIRONMENT
         "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+endif()
+
+if(APPLE)
+    set_tests_properties(flows PROPERTIES RESOURCE_LOCK desktop)
 endif()

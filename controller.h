@@ -16,6 +16,7 @@ class Controller : public QObject {
     Q_PROPERTY(bool allowed READ permission NOTIFY live)
     Q_PROPERTY(QString timing READ timing NOTIFY live)
     Q_PROPERTY(bool reduce READ reduce CONSTANT)
+    Q_PROPERTY(bool canHide READ canHide CONSTANT)
     Q_PROPERTY(bool hotkeys READ hotkeys NOTIFY changed)
     std::unique_ptr<Input> input = Input::create();
     QMenu menu;
@@ -50,6 +51,7 @@ class Controller : public QObject {
     bool permission() const { return trusted; }
     int remaining() const { return seconds; }
     int state() const { return stats.state; }
+    bool canHide() const { return testing || QSystemTrayIcon::isSystemTrayAvailable(); }
     bool hotkeys() const { return bound; }
     bool reduce() const { return Input::reducedMotion(); }
     QString status() const;

@@ -1,4 +1,5 @@
 #include "controller.h"
+#include "rendering.h"
 #include <QApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -185,6 +186,7 @@ class Flows : public QObject {
 };
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
+    configureRendering();
     QQuickStyle::setStyle("Basic");
     Flows tests;
     return QTest::qExec(&tests, argc, argv);

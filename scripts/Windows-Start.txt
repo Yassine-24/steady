@@ -1,0 +1,9 @@
+Steady for Windows | x64 development preview
+
+Extract the entire ZIP first. If the Microsoft Visual C++ x64 runtime is missing, run the included Microsoft-signed VC_redist.x64.exe. Open App\Steady.exe. Leave the DLLs and supporting folders beside it.
+
+Steady starts paused. Try Steady Lab or Calibration without enabling pointer assistance. Profiles stay on this computer. The 30-second trial changes movement only.
+
+Ctrl + Alt + S pauses or resumes. The notification area menu can also pause, open the window or quit. In full assistance, Ctrl + Alt + D arms one assisted drag. Click to pick up and click to drop. Some apps may still complete a drop when you pause. Test with disposable items only.
+
+Use ordinary desktop apps. Elevated windows, precision touchpads and multiple monitors need additional testing. To remove this preview, quit from the notification area and delete the extracted folder. The Microsoft runtime may also be used by other applications.

@@ -64,6 +64,12 @@ ApplicationWindow {
         }
         if (bridge.state > 1)
             bridge.pause();
+        // The menu bar owns the session. Reuse the native window on reopen
+        // so macOS retains its title bar configuration and display buffers.
+        if (Qt.platform.os === "osx" && root.visible && bridge.canHide) {
+            e.accepted = false;
+            root.hide();
+        }
     }
     Connections {
         target: bridge
