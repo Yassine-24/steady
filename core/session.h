@@ -12,15 +12,13 @@ class Session {
     bool limited;
     Clock::time_point deadline;
 
-public:
+  public:
     static constexpr int trialSeconds = 30;
 
     explicit Session(bool trial = false, Clock::time_point now = Clock::now())
         : limited(trial), deadline(now + std::chrono::seconds(trialSeconds)) {}
 
-    bool expired(Clock::time_point now = Clock::now()) const {
-        return limited && now >= deadline;
-    }
+    bool expired(Clock::time_point now = Clock::now()) const { return limited && now >= deadline; }
 
     bool canArm() const { return !limited; }
 
