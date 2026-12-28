@@ -28,6 +28,13 @@ Rectangle {
     readonly property var goal: targets[hits % targets.length]
     property bool ready: false
     signal complete(var score)
+    onVisibleChanged: {
+        if (!visible) {
+            ready = false;
+            keyboard = false;
+            flash.stop();
+        }
+    }
     color: root.bg
     radius: 14
     clip: true
@@ -183,7 +190,7 @@ Rectangle {
     Timer {
         interval: 8
         repeat: true
-        running: arena.ready && (mouse.containsMouse || arena.keyboard)
+        running: arena.visible && arena.ready && (mouse.containsMouse || arena.keyboard)
         onTriggered: arena.updatePoint(arena.keyboard ? arena.rawX : mouse.mouseX, arena.keyboard ? arena.rawY : mouse.mouseY, Date.now())
     }
 }

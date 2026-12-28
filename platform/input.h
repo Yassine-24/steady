@@ -8,7 +8,10 @@
 struct Input {
     // 0 off, 1 on, 2 armed, 3 held, 4 interrupted, 5 trial expired
     using Metrics = steady::Timing::Snapshot;
-    static bool allowed();
+    enum class Access { needsAccessibility, needsPosting, ready };
+    static Access access();
+    static bool allowed() { return access() == Access::ready; }
+    static void revealApplication();
     static void request();
     static bool reducedMotion();
     static void appearance(void *window);

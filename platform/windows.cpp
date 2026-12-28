@@ -14,7 +14,8 @@
 #include <thread>
 using namespace steady;
 using Clock = std::chrono::steady_clock;
-bool Input::allowed() { return true; }
+Input::Access Input::access() { return Access::ready; }
+void Input::revealApplication() {}
 void Input::request() {}
 void Input::appearance(void *) {}
 bool Input::reducedMotion() {

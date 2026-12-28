@@ -14,8 +14,12 @@ ColumnLayout {
             heavy: true
         }
         Txt {
-            text: bridge.allowed ? "Steady can control the pointer in other apps. Assistance always starts paused." : "Allow Steady to adjust the pointer in other apps. Your movement stays on this device."
+            text: bridge.allowed ? "Steady can control the pointer in other apps. Assistance always starts paused." : bridge.needsPosting ? "Accessibility is on. macOS is still blocking pointer events." : "Allow Steady to adjust the pointer in other apps. Your movement stays on this device."
             quiet: true
+            Layout.fillWidth: true
+        }
+        AccessHelp {
+            visible: p.mac && !bridge.allowed
             Layout.fillWidth: true
         }
         Act {

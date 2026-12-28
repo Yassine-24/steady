@@ -30,7 +30,7 @@ target_link_libraries(Steady PRIVATE Qt6::Widgets Qt6::Quick Qt6::QuickControls2
 if(APPLE)
     target_link_libraries(Steady PRIVATE "-framework AppKit" "-framework ApplicationServices" "-framework Carbon")
     set_source_files_properties(platform/mac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
-    set_target_properties(Steady PROPERTIES MACOSX_BUNDLE_GUI_IDENTIFIER org.steadyapp.Steady MACOSX_BUNDLE_BUNDLE_VERSION 1 MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION} MACOSX_BUNDLE_ICON_FILE Steady.icns)
+    set_target_properties(Steady PROPERTIES MACOSX_BUNDLE_GUI_IDENTIFIER org.steadyapp.Steady.development MACOSX_BUNDLE_BUNDLE_VERSION 1 MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION} MACOSX_BUNDLE_ICON_FILE Steady.icns)
     if(EXISTS "${PROJECT_SOURCE_DIR}/assets/Steady.icns")
         target_sources(Steady PRIVATE assets/Steady.icns)
         set_source_files_properties(assets/Steady.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
@@ -70,3 +70,20 @@ endif()
 if(APPLE)
     set_tests_properties(flows PROPERTIES RESOURCE_LOCK desktop)
 endif()
+
+if(APPLE)
+    add_executable(mac_event_tests tests/mac_events.cpp)
+    target_include_directories(mac_event_tests PRIVATE .)
+    target_link_libraries(mac_event_tests PRIVATE "-framework ApplicationServices" "-framework Carbon")
+    add_test(NAME mac_events COMMAND mac_event_tests)
+endif()
+
+# No global hooks or hotkeys are linked into the virtual keyboard test.
+add_executable(keyboard_tests tests/keyboard.cpp controller.cpp controller.h)
+target_include_directories(keyboard_tests PRIVATE .)
+target_link_libraries(keyboard_tests PRIVATE Qt6::Widgets Qt6::Quick Qt6::QuickControls2 Qt6::Svg Qt6::Test)
+qt_add_resources(keyboard_tests keyboardviews PREFIX "/" FILES ${ui_files})
+add_test(NAME keyboard COMMAND ${CMAKE_COMMAND}
+    -DPROGRAM=$<TARGET_FILE:keyboard_tests> -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/report.cmake)
+set_tests_properties(keyboard PROPERTIES TIMEOUT 45 ENVIRONMENT
+    "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")

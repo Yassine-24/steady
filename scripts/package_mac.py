@@ -1,11 +1,14 @@
 """Build a relocatable Apple Silicon preview. Pass build directory, Qt root, destination."""
 from pathlib import Path
+import os
+import plistlib
 import shutil
 import subprocess as sp
 import sys
 import tempfile
 
 build, qt, target = (Path(a).resolve() for a in sys.argv[1:])
+identity = os.environ.get('STEADY_SIGN_IDENTITY', '-')
 ui = Path(__file__).resolve().parents[1] / 'ui'
 if target.exists():
     sys.exit(f"Choose a fresh destination. {target} exists.")
@@ -17,6 +20,11 @@ with tempfile.TemporaryDirectory() as temp:
     shutil.copytree(build/'Steady.app',app,symlinks=True)
     run(qt/'bin/macdeployqt', app, f'-qmldir={ui}', '-no-plugins', '-no-codesign')
     contents = app/'Contents'
+    # Isolate disposable build-tree copies from the installed app's privacy entry.
+    plist = contents/'Info.plist'
+    info = plistlib.loads(plist.read_bytes())
+    info['CFBundleIdentifier'] = 'org.steadyapp.Steady'
+    plist.write_bytes(plistlib.dumps(info))
     plugins = contents/'PlugIns'
     resources = contents/'Resources'
     (resources/'qt.conf').write_text('[Paths]\nPlugins = PlugIns\nQmlImports = Resources/qml\n')
@@ -71,7 +79,7 @@ with tempfile.TemporaryDirectory() as temp:
         if link.is_symlink() and not link.exists():
             sys.exit(f'Broken link: {link}')
     for item in [*frameworks.glob('*.framework'),*plugins.rglob('*.dylib'),app]:
-        run('codesign','--force','--sign','-',item)
+        run('codesign','--force','--timestamp=none','--sign',identity,item)
     run('codesign','--verify','--deep','--strict',app)
     run(contents/'MacOS/Steady','--check')
     shutil.copytree(app,target,symlinks=True)

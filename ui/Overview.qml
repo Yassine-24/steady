@@ -124,7 +124,7 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         Txt {
-            text: bridge.allowed ? "System access allowed" : "System access is off. You can still explore the Lab."
+            text: bridge.allowed ? "System access allowed" : bridge.needsPosting ? "Accessibility is on. Pointer events are blocked." : "System access is off. You can still explore the Lab."
             quiet: true
             px: 13
             Layout.fillWidth: true

@@ -42,7 +42,10 @@ ApplicationWindow {
         raise();
         requestActivate();
     }
+    onActiveChanged: if (active) bridge.checkAccess()
     function enable(trial) {
+        bridge.checkAccess();
+        access.wantTrial = trial;
         if (!bridge.allowed)
             access.open();
         else
@@ -74,6 +77,7 @@ ApplicationWindow {
     Connections {
         target: bridge
         function onNeedsAccess() {
+            access.wantTrial = true;
             access.open();
         }
         function onShowWindow() {
@@ -321,10 +325,12 @@ ApplicationWindow {
     }
     Popup {
         id: access
+        objectName: "accessPopup"
+        property bool wantTrial: true
         anchors.centerIn: Overlay.overlay
         modal: true
         focus: true
-        width: 470
+        width: 530
         padding: 26
         closePolicy: Popup.CloseOnEscape
         background: Rectangle {
@@ -340,14 +346,18 @@ ApplicationWindow {
                 tint: root.accent
             }
             Txt {
-                text: bridge.allowed ? "Ready to try Steady" : "Allow cursor control"
+                text: bridge.allowed ? "Steady has access" : bridge.needsPosting ? "Allow pointer events" : "Allow cursor control"
                 heavy: true
                 px: 23
             }
             Txt {
                 Layout.fillWidth: true
                 quiet: true
-                text: bridge.allowed ? "Try movement smoothing for 30 seconds. You can pause sooner from the menu bar." : "To stabilize the pointer in other apps, allow Steady in System Settings under Privacy & Security → Accessibility. Reopen Steady if needed. The Lab and calibration work without access."
+                text: bridge.allowed ? "Choose when to start. You can pause from the menu bar at any time." : bridge.needsPosting ? "Accessibility is on. macOS is still blocking pointer events. Allow Steady to control the pointer across apps, then return here." : "In System Settings, go to Privacy & Security → Accessibility and allow this copy of Steady. The Lab and calibration work without access."
+            }
+            AccessHelp {
+                visible: !bridge.allowed
+                Layout.fillWidth: true
             }
             RowLayout {
                 Act {
@@ -359,11 +369,11 @@ ApplicationWindow {
                 }
                 Act {
                     primary: true
-                    text: bridge.allowed ? "Start trial" : "Open System Settings"
+                    text: bridge.allowed ? (access.wantTrial ? "Start trial" : "Enable assistance") : "Open System Settings"
                     onClicked: {
                         if (bridge.allowed) {
                             access.close();
-                            bridge.enable(true);
+                            bridge.enable(access.wantTrial);
                         } else
                             bridge.request();
                     }

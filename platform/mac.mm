@@ -1,6 +1,7 @@
 #import <AppKit/AppKit.h>
 #import <Carbon/Carbon.h>
 #include "input.h"
+#include "mac_events.h"
 #include <thread>
 #include <atomic>
 #include <future>
@@ -9,13 +10,22 @@
 
 using namespace steady;
 using Clock = std::chrono::steady_clock;
-bool Input::allowed() { return AXIsProcessTrusted() && CGPreflightPostEventAccess(); }
+Input::Access Input::access() {
+    if (!AXIsProcessTrusted())
+        return Access::needsAccessibility;
+    return CGPreflightPostEventAccess() ? Access::ready : Access::needsPosting;
+}
+void Input::revealApplication() {
+    [[NSWorkspace sharedWorkspace]
+        activateFileViewerSelectingURLs:@[ [NSBundle mainBundle].bundleURL ]];
+}
 void Input::request() {
     if (!AXIsProcessTrusted()) {
         NSDictionary *options = @{(__bridge NSString *)kAXTrustedCheckOptionPrompt : @YES};
         AXIsProcessTrustedWithOptions((__bridge CFDictionaryRef)options);
-    } else
+    } else if (!CGPreflightPostEventAccess()) {
         CGRequestPostEventAccess();
+    }
     auto url = [NSURL
         URLWithString:
             @"x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"];
@@ -46,7 +56,6 @@ class Mac final : public Input {
     EventHandlerRef handler = nullptr;
     std::function<void(bool)> shortcut;
     CFMachPortRef tap = nullptr;
-    static constexpr int64_t marker = 0x535445414459;
     static OSStatus pressed(EventHandlerCallRef, EventRef e, void *ctx) {
         EventHotKeyID key{};
         if (GetEventParameter(e, kEventParamDirectObject, typeEventHotKeyID, nullptr, sizeof key,
@@ -64,22 +73,8 @@ class Mac final : public Input {
             }
     }
     void cancel() {
-        if (pointer.held && CGPreflightPostEventAccess()) {
-            auto post = [](CGEventRef event) {
-                if (!event)
-                    return;
-                CGEventSetIntegerValueField(event, kCGEventSourceUserData, marker);
-                CGEventPost(kCGSessionEventTap, event);
-                CFRelease(event);
-            };
-            // Request native drag cancellation before balancing the outstanding press.
-            post(CGEventCreateKeyboardEvent(nullptr, kVK_Escape, true));
-            post(CGEventCreateKeyboardEvent(nullptr, kVK_Escape, false));
-            auto p = pointer.position();
-            post(CGEventCreateMouseEvent(nullptr, kCGEventLeftMouseUp, {p.x, p.y},
-                                         kCGMouseButtonLeft));
-        }
-        pointer.clear();
+        steady::mac::cancelDrag(pointer, pointer.held && CGPreflightPostEventAccess(),
+                                [](CGEventRef event) { CGEventPost(kCGSessionEventTap, event); });
     }
     static CGEventRef intercept(CGEventTapProxy, CGEventType type, CGEventRef event, void *data) {
         return static_cast<Mac *>(data)->handle(type, event);
@@ -100,26 +95,10 @@ class Mac final : public Input {
             state = 4;
             return event;
         }
-        if (!running || !event ||
-            CGEventGetIntegerValueField(event, kCGEventSourceUserData) == marker)
+        if (!running)
             return event;
-        if (CGEventGetIntegerValueField(event, kCGMouseEventSubtype) != kCGEventMouseSubtypeDefault)
-            return event;
-        Kind kind = type == kCGEventLeftMouseDown      ? Kind::down
-                    : type == kCGEventLeftMouseUp      ? Kind::up
-                    : type == kCGEventLeftMouseDragged ? Kind::drag
-                                                       : Kind::move;
-        auto pos = CGEventGetLocation(event);
-        auto action = pointer.step(kind, {pos.x, pos.y}, CGEventGetTimestamp(event) * 1e-9, active);
+        event = steady::mac::filterMouse(pointer, active, type, event);
         state = pointer.held ? 3 : pointer.armed ? 2 : 1;
-        if (action.kind == Kind::discard)
-            event = nullptr;
-        else {
-            if (action.kind != kind)
-                CGEventSetType(event, action.kind == Kind::drag ? kCGEventLeftMouseDragged
-                                                                : kCGEventLeftMouseUp);
-            CGEventSetLocation(event, {action.point.x, action.point.y});
-        }
         auto ns =
             std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - begin).count();
         times.record(ns);
@@ -169,9 +148,7 @@ class Mac final : public Input {
         auto result = ready.get_future();
         thread = std::thread([this, signal = std::move(ready)]() mutable {
             @autoreleasepool {
-                auto mask =
-                    CGEventMaskBit(kCGEventMouseMoved) | CGEventMaskBit(kCGEventLeftMouseDown) |
-                    CGEventMaskBit(kCGEventLeftMouseUp) | CGEventMaskBit(kCGEventLeftMouseDragged);
+                auto mask = steady::mac::mouseMask;
                 tap = CGEventTapCreate(kCGSessionEventTap, kCGHeadInsertEventTap,
                                        kCGEventTapOptionDefault, mask, intercept, this);
                 if (!tap) {

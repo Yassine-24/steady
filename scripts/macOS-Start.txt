@@ -1,12 +1,12 @@
 Steady 0.1.0   •   Apple Silicon preview
 macOS Sonoma 14.4 or later
 
-Copy Steady to Applications and open it. This local preview has an ad-hoc signature. It has not been notarized for public distribution.
+Copy Steady to Applications and open it. This local preview has not been notarized for public distribution. Quit earlier copies from the waveform menu before opening this one.
 
 Start in Steady Lab. The three paths show a straight movement, simulated oscillation and the filtered output. Try targets to practice in the window. You can compare two settings in Calibration. Both tools work while Steady is paused, without Accessibility access.
 
 Optional system test
-Choose Try for 30s on Overview. This trial adjusts movement only. If you want to test outside the app, grant Steady access in System Settings → Privacy & Security → Accessibility. Reopen Steady if needed. Use Control + Option + S to stop at any time. You can also use the waveform icon in the menu bar.
+Choose Try for 30s on Overview. This trial adjusts movement only. If you want to test outside the app, grant Steady access in System Settings → Privacy & Security → Accessibility. If a previous copy is listed, use Show in Finder to locate the running app, remove the old entry and add this app. Return to Steady and choose Check again. Use Control + Option + S to stop at any time. You can also use the waveform icon in the menu bar.
 
 For full assistance, click Enable assistance. Use Control + Option + D for one assisted drag. Click once to pick up and again to drop. Pausing requests cancellation, but a destination app may still complete the drop. Test only with a disposable item.
 

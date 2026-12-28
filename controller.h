@@ -14,6 +14,8 @@ class Controller : public QObject {
     Q_PROPERTY(int state READ state NOTIFY live)
     Q_PROPERTY(int remaining READ remaining NOTIFY live)
     Q_PROPERTY(bool allowed READ permission NOTIFY live)
+    Q_PROPERTY(bool needsPosting READ needsPosting NOTIFY live)
+    Q_PROPERTY(QString appLocation READ appLocation CONSTANT)
     Q_PROPERTY(QString timing READ timing NOTIFY live)
     Q_PROPERTY(bool reduce READ reduce CONSTANT)
     Q_PROPERTY(bool canHide READ canHide CONSTANT)
@@ -28,7 +30,8 @@ class Controller : public QObject {
     QElapsedTimer deadline;
     int seconds = 0;
     bool exercising = false;
-    bool trusted = false, bound = false, testing;
+    Input::Access accessState = Input::Access::needsAccessibility;
+    bool bound = false, testing;
     steady::Filter preview;
     std::vector<steady::Sample> samples;
     Input::Metrics stats{};
@@ -48,7 +51,21 @@ class Controller : public QObject {
     QStringList profiles() const { return records.keys(); }
     QString profile() const { return selected; }
     QVariantList history() const { return cfg()["results"].toList(); }
-    bool permission() const { return trusted; }
+    bool permission() const { return accessState == Input::Access::ready; }
+    bool needsPosting() const { return accessState == Input::Access::needsPosting; }
+    QString appLocation() const {
+        QDir dir(QCoreApplication::applicationDirPath());
+#ifdef Q_OS_MACOS
+        dir.cdUp();
+        dir.cdUp();
+#endif
+        return QDir::toNativeSeparators(dir.absolutePath());
+    }
+    Q_INVOKABLE void revealApplication() {
+        if (!testing)
+            Input::revealApplication();
+    }
+    Q_INVOKABLE void checkAccess() { refresh(); }
     int remaining() const { return seconds; }
     int state() const { return stats.state; }
     bool canHide() const { return testing || QSystemTrayIcon::isSystemTrayAvailable(); }

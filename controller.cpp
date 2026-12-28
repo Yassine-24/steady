@@ -36,7 +36,7 @@ Controller::Controller(bool test, QString storage) : file(storage), testing(test
         if (reason == QSystemTrayIcon::DoubleClick)
             emit showWindow();
     });
-    if (!test)
+    if (!test && QSystemTrayIcon::isSystemTrayAvailable())
         tray.show();
     connect(&poll, &QTimer::timeout, this, &Controller::refresh);
     poll.start(250);
@@ -221,8 +221,9 @@ void Controller::updateTray() {
 }
 void Controller::refresh() {
     int before = state(), oldSeconds = seconds;
-    bool old = trusted;
-    trusted = !testing && Input::allowed();
+    const auto old = accessState;
+    if (!testing)
+        accessState = Input::access();
     if (before) {
         stats = input->metrics();
         if (state() == 5) {
@@ -230,7 +231,7 @@ void Controller::refresh() {
             emit message("Trial finished. Normal pointer control restored.");
             return;
         }
-        if (!trusted || state() == 4 || !state()) {
+        if (!permission() || state() == 4 || !state()) {
             pause();
             QString notice = "Assistance stopped. Check permissions and resume when ready.";
             emit message(notice);
@@ -248,7 +249,7 @@ void Controller::refresh() {
     }
     if (before != state())
         updateTray();
-    if (old != trusted || state() || before != state() || oldSeconds != seconds)
+    if (old != accessState || state() || before != state() || oldSeconds != seconds)
         emit live();
 }
 void Controller::enable(bool trial) {
@@ -258,7 +259,8 @@ void Controller::enable(bool trial) {
         emit message("Finish the exercise before enabling assistance.");
         return;
     }
-    if (!Input::allowed()) {
+    refresh();
+    if (!permission()) {
         emit showWindow();
         emit needsAccess();
         return;

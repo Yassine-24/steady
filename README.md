@@ -12,6 +12,12 @@ Steady is an offline desktop utility for people who want more control over invol
 4. Use **Profiles** to copy a setup, switch to another profile, or reset. Each profile shares its settings between mouse and trackpad. Steady saves settings and up to 20 result summaries per profile in a local JSON file under the app data directory. Raw calibration positions stay in memory during the exercise.
 5. For the optional Mac system trial, choose **Try for 30s**. It adjusts movement only. Click protection and assisted dragging require full assistance. Allow Accessibility in System Settings if you want Steady to modify pointer events. You may need to reopen the app after granting access. First test on a disposable file. Check that the pointer, hover, and click agree.
 
+### If Steady still asks for access
+
+Use the waveform menu to quit every earlier copy. In **Settings**, use **Show in Finder** to select the running copy. In System Settings → Privacy & Security → Accessibility, check that the entry points to that copy. If the entry is stale, remove just Steady with the minus button and add that app with the plus button. Return to Steady and choose **Check again**. You may need to quit from the waveform menu and reopen the same app. Closing the window leaves Steady running.
+
+Steady checks Accessibility trust and the ability to post pointer events separately. If posting remains blocked, allow the system-wide pointer control the app requires. Returning to Steady refreshes the status without starting assistance. The Lab and both calibration paths work without those permissions.
+
 ## Recovery
 
 - Use the menu bar or **Control + Option + S** to pause or resume. Change shortcut letters in Settings. Escape pauses while the Steady window has focus.
@@ -35,7 +41,9 @@ The GUI tests use disposable profiles and send events to the Qt test window only
 
 On macOS the 2D interface uses Qt Quick's software renderer to reduce the memory required for display buffers. For a comparison with Metal, run the app with `QSG_RHI_BACKEND=metal`.
 
-Create a local, ad-hoc signed preview with the official Qt SDK and Python 3. The destination must be new.
+Package a local preview with the official Qt SDK and Python 3. Use a new destination. The build tree has a separate development bundle identifier to keep test copies out of the installed app's privacy entry.
+
+When a local Apple Development identity is available, set `STEADY_SIGN_IDENTITY` to that identity before packaging and reuse it for updates. For example, `export STEADY_SIGN_IDENTITY="Apple Development"` selects the sole matching identity. If unset, the script signs ad hoc. An ad-hoc rebuild can require a fresh grant. See [Apple's explanation of code identity](https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements). Neither option notarizes the app for distribution.
 
 ```sh
 mkdir -p dist

@@ -122,6 +122,8 @@ class Flows : public QObject {
         QVERIFY(keyboardArea->property("keyboard").toBool());
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_COMPARE(cal->property("stage").toInt(), 0);
+        QVERIFY(!keyboardArea->property("ready").toBool());
+        QVERIFY(!keyboardArea->property("keyboard").toBool());
         QVERIFY(c.history().isEmpty());
         click("Start quick");
         QCOMPARE(cal->property("stage").toInt(), 1);
