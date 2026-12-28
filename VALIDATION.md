@@ -7,7 +7,7 @@ The automated tests cover logic and in-window interactions. The following checks
 - The Mac native event suite uses Core Graphics events in memory. It checks click locations, repeat and drag handling, cancellation order, self-generated event exclusion, and the blocked-posting path. It never installs a tap or posts events. Its timing covers the translation and filter stage only.
 - The keyboard test uses a virtual screen and a test input adapter. It traverses the real interface with Tab, Space and arrows, skips the physical hold, completes 18 targets, saves B and checks pause, resume and persistence. It separately simulates missing and revoked permissions. The test binary has no native input adapter.
 - The test suite for mouse interactions uses the production views, both resting holds and all five task types. The app launches in a disposable test session without global input.
-- After packaging, verify the deployed identity with `codesign -d -r- Steady.app`. Recheck permissions after replacing a build. Development builds and packaged builds have distinct bundle identifiers.
+- Package once with `STEADY_SIGN_IDENTITY` unset and once with a named signing identity. Verify `codesign -dv Steady.app` reports `org.steadyapp.Steady.adhoc` for the disposable package and `org.steadyapp.Steady` for the signed package. The build tree uses `org.steadyapp.Steady.development` in Info.plist. Compare the designated requirement from `codesign -d -r- Steady.app` across two signed builds and recheck permissions after updating.
 
 ## Input safety
 

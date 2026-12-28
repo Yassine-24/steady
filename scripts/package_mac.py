@@ -8,7 +8,9 @@ import sys
 import tempfile
 
 build, qt, target = (Path(a).resolve() for a in sys.argv[1:])
-identity = os.environ.get('STEADY_SIGN_IDENTITY', '-')
+identity = os.environ.get('STEADY_SIGN_IDENTITY', '').strip() or '-'
+adhoc = identity == '-'
+bundle_id = 'org.steadyapp.Steady.adhoc' if adhoc else 'org.steadyapp.Steady'
 ui = Path(__file__).resolve().parents[1] / 'ui'
 if target.exists():
     sys.exit(f"Choose a fresh destination. {target} exists.")
@@ -20,10 +22,13 @@ with tempfile.TemporaryDirectory() as temp:
     shutil.copytree(build/'Steady.app',app,symlinks=True)
     run(qt/'bin/macdeployqt', app, f'-qmldir={ui}', '-no-plugins', '-no-codesign')
     contents = app/'Contents'
-    # Isolate disposable build-tree copies from the installed app's privacy entry.
+    # An ad-hoc rebuild has a new code requirement. Keep disposable copies
+    # separate from both the build tree and the signed app's privacy entry.
     plist = contents/'Info.plist'
     info = plistlib.loads(plist.read_bytes())
-    info['CFBundleIdentifier'] = 'org.steadyapp.Steady'
+    info['CFBundleIdentifier'] = bundle_id
+    if adhoc:
+        info['CFBundleDisplayName'] = info['CFBundleName'] = 'Steady (Ad Hoc)'
     plist.write_bytes(plistlib.dumps(info))
     plugins = contents/'PlugIns'
     resources = contents/'Resources'
@@ -83,4 +88,7 @@ with tempfile.TemporaryDirectory() as temp:
     run('codesign','--verify','--deep','--strict',app)
     run(contents/'MacOS/Steady','--check')
     shutil.copytree(app,target,symlinks=True)
-    run('codesign','--verify','--deep','--strict',target)
+    run('codesign','--verify','--deep','--strict','-R',f'=identifier "{bundle_id}"',target)
+    print(f'Verified {bundle_id}')
+    if adhoc:
+        print("Ad-hoc preview only. Set STEADY_SIGN_IDENTITY for a consistent identity across updates.")

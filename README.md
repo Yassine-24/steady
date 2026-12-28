@@ -43,7 +43,7 @@ On macOS the 2D interface uses Qt Quick's software renderer to reduce the memory
 
 Package a local preview with the official Qt SDK and Python 3. Use a new destination. The build tree has a separate development bundle identifier to keep test copies out of the installed app's privacy entry.
 
-When a local Apple Development identity is available, set `STEADY_SIGN_IDENTITY` to that identity before packaging and reuse it for updates. For example, `export STEADY_SIGN_IDENTITY="Apple Development"` selects the sole matching identity. If unset, the script signs ad hoc. An ad-hoc rebuild can require a fresh grant. See [Apple's explanation of code identity](https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements). Neither option notarizes the app for distribution.
+For system tests, set `STEADY_SIGN_IDENTITY` to your Apple Development identity and reuse it for updates. For example, `export STEADY_SIGN_IDENTITY="Apple Development"` works with a single matching identity. If unset or set to `-`, the script builds **Steady (Ad Hoc)** with its own bundle identifier. An ad-hoc rebuild can require a fresh grant. Keep one signed installation for everyday testing. See [Apple's explanation of code identity](https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements). Neither option notarizes the app for distribution.
 
 ```sh
 mkdir -p dist
