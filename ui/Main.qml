@@ -77,18 +77,20 @@ ApplicationWindow {
             root.say(text);
         }
     }
+    function cancelOrPause() {
+        if (access.opened)
+            access.close();
+        else if (bridge.state)
+            bridge.pause();
+        else if (root.session)
+            body.item.leave();
+        else
+            root.select(0);
+    }
     Shortcut {
-        sequence: "Escape"
-        onActivated: {
-            if (access.opened)
-                access.close();
-            else if (bridge.state)
-                bridge.pause();
-            else if (root.session)
-                body.item.leave();
-            else
-                root.select(0);
-        }
+        sequence: "Esc"
+        autoRepeat: false
+        onActivated: root.cancelOrPause()
     }
     Shortcut {
         sequences: [StandardKey.Quit]
@@ -280,6 +282,12 @@ ApplicationWindow {
             ScrollBar.vertical: ScrollBar {}
             Loader {
                 id: body
+                // Native delivery can route Esc to the focused item directly.
+                Keys.onEscapePressed: event => {
+                    event.accepted = true;
+                    if (!event.isAutoRepeat)
+                        root.cancelOrPause();
+                }
                 x: scroll.parent.pad
                 width: scroll.width - 2 * x
                 source: ["Overview.qml", "Movement.qml", "Clicks.qml", "Calibration.qml", "Lab.qml", "Activity.qml", "Profiles.qml", "Settings.qml"][root.page]
