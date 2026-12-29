@@ -31,7 +31,7 @@ ColumnLayout {
         Toggle {
             keyName: "repeats"
             text: "Double-click protection"
-            detail: "Ignore a second press near the same spot during the selected interval."
+            detail: "Ignore a second press near the same spot. Turn this off if you have trouble double-clicking."
         }
         Meter {
             visible: bridge.cfg.repeats
@@ -85,7 +85,7 @@ ColumnLayout {
             Act {
                 text: "Edit shortcuts"
                 plain: true
-                onClicked: root.select(7)
+                onClicked: root.editShortcuts()
             }
         }
     }

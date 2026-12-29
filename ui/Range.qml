@@ -9,23 +9,24 @@ Rectangle {
     property int algo: -1
     property real amplitude: 0
     property real hz: 6
+    property real filterHz: hz
     property int count: 8
     property int hits: 0
     property int attempts: 0
     property int firstHits: 0
     property bool first: true
     property double started: 0
+    property double pausedAt: 0
     property double stamp: 0
     property real px: width * .5
     property real py: height * .5
     property bool keyboard: false
     property real rawX: width * .5
     property real rawY: height * .5
-    property real simX: px
-    property real simY: py
-    property real micros: 0
-    property var targets: [[.25, .5, 28], [.74, .48, 24], [.50, .21, 20], [.51, .78, 26], [.16, .25, 20], [.82, .74, 18], [.28, .78, 24], [.74, .26, 19]]
+    property var targets: [[.25, .5, 30], [.74, .48, 26], [.50, .21, 23], [.51, .76, 28], [.16, .25, 24], [.82, .74, 22], [.28, .76, 26], [.74, .26, 22]]
     readonly property var goal: targets[hits % targets.length]
+    readonly property bool onTarget: Math.hypot(px - width * goal[0], py - height * goal[1]) <= goal[2]
+    readonly property bool pointerVisible: mouse.containsMouse || keyboard
     property bool ready: false
     signal complete(var score)
     onVisibleChanged: {
@@ -33,6 +34,20 @@ Rectangle {
             ready = false;
             keyboard = false;
             flash.stop();
+        }
+    }
+    Connections {
+        target: root
+        function onActiveChanged() {
+            if (!arena.ready || !arena.started)
+                return;
+            if (!root.active)
+                arena.pausedAt = bridge.nowMs();
+            else if (arena.pausedAt) {
+                arena.started += bridge.nowMs() - arena.pausedAt;
+                arena.pausedAt = 0;
+                bridge.resetFilter();
+            }
         }
     }
     color: root.bg
@@ -46,7 +61,7 @@ Rectangle {
     Accessible.name: "Target " + (hits + 1) + " of " + count + ". Use the arrows to move and Space to select."
     Accessible.description: {
         let dx = Math.round(width * goal[0] - px), dy = Math.round(height * goal[1] - py);
-        if (Math.hypot(dx, dy) <= goal[2])
+        if (onTarget)
             return "On target";
         return [dx ? Math.abs(dx) + (dx < 0 ? " points left" : " points right") : "", dy ? Math.abs(dy) + (dy < 0 ? " points up" : " points down") : ""].filter(Boolean).join(", ");
     }
@@ -67,23 +82,24 @@ Rectangle {
         let step = (e.modifiers & Qt.ShiftModifier) ? 3 : 15;
         rawX = Math.max(0, Math.min(width, rawX + step * dx));
         rawY = Math.max(0, Math.min(height, rawY + step * dy));
-        updatePoint(rawX, rawY, Date.now());
+        updatePoint(rawX, rawY, bridge.nowMs());
     }
     function begin() {
         bridge.resetFilter();
+        flash.stop();
         hits = attempts = firstHits = 0;
         first = true;
-        started = stamp = 0;
+        started = stamp = pausedAt = 0;
         ready = true;
         keyboard = false;
-        px = rawX = width / 2;
-        py = rawY = height / 2;
+        px = rawX = mouse.containsMouse ? mouse.mouseX : width / 2;
+        py = rawY = mouse.containsMouse ? mouse.mouseY : height / 2;
         Qt.callLater(function () {
             if (!arena.ready || !arena.visible)
                 return;
             if (!arena.started) {
-                arena.px = arena.rawX = arena.width / 2;
-                arena.py = arena.rawY = arena.height / 2;
+                arena.px = arena.rawX = mouse.containsMouse ? mouse.mouseX : arena.width / 2;
+                arena.py = arena.rawY = mouse.containsMouse ? mouse.mouseY : arena.height / 2;
             }
             arena.forceActiveFocus(Qt.TabFocusReason);
         });
@@ -91,27 +107,28 @@ Rectangle {
     function updatePoint(x, y, now) {
         if (!started)
             started = now;
-        if (stamp === now)
-            return;
+        // A click can share a timestamp with a different move. Never discard
+        // its coordinates or reset the filter on a zero sample interval.
+        now = Math.max(stamp + .001, now);
         stamp = now;
         let phase = 2 * Math.PI * hz * (now - started) / 1000;
         rawX = x;
         rawY = y;
-        simX = x + amplitude * Math.sin(phase);
-        simY = y + amplitude * .65 * Math.cos(phase);
-        let v = bridge.apply(simX, simY, (now - started) / 1000, strength, algo, hz);
+        let simX = x + amplitude * Math.sin(phase);
+        let simY = y + amplitude * .65 * Math.cos(phase);
+        let v = bridge.apply(simX, simY, (now - started) / 1000, strength, algo, filterHz);
         px = v[0];
         py = v[1];
-        micros = v[2];
     }
     function press(x, y) {
         if (!ready)
             return;
-        let now = Date.now();
+        let now = bridge.nowMs();
         if (!started || (!keyboard && (rawX !== x || rawY !== y)))
             updatePoint(x, y, now);
         attempts++;
-        if (Math.hypot(px - width * goal[0], py - height * goal[1]) <= goal[2]) {
+        if (onTarget) {
+            flash.stop();
             if (first)
                 firstHits++;
             hits++;
@@ -120,6 +137,8 @@ Rectangle {
                 ready = false;
                 complete({
                     accuracy: Math.round(100 * firstHits / count),
+                    firstHits: firstHits,
+                    count: count,
                     ms: Math.round((now - started) / count),
                     misses: attempts - count
                 });
@@ -135,37 +154,30 @@ Rectangle {
         radius: width / 2
         x: arena.width * arena.goal[0] - radius
         y: arena.height * arena.goal[1] - radius
-        color: root.tint
-        border.color: flash.running ? root.red : root.accent
+        color: arena.pointerVisible && arena.onTarget ? root.accent : root.tint
+        border.color: flash.running && !arena.onTarget ? root.red : root.accent
         border.width: 3
-        Rectangle {
-            width: 10
-            height: 10
-            radius: 5
-            anchors.centerIn: parent
-            color: parent.border.color
-        }
     }
     Txt {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 6
-        text: flash.running ? "Missed. Try again." : "Arrows to move   ·   Shift for fine steps   ·   Space to select"
-        px: 12
-        quiet: true
+        text: arena.pointerVisible && arena.onTarget ? (arena.keyboard ? "On target. Press Space." : "On target. Click now.") : flash.running ? "Missed. Try again." : "Arrow keys to move   ·   Shift for small steps   ·   Space to select"
+        px: 14
+        color: arena.pointerVisible && arena.onTarget ? root.accent : flash.running ? root.red : root.muted
         visible: arena.activeFocus || flash.running
     }
     Timer {
         id: flash
-        interval: 220
+        interval: 1250
     }
     Rectangle {
-        visible: mouse.containsMouse || arena.keyboard
-        x: arena.px - 7
-        y: arena.py - 7
-        width: 14
-        height: 14
-        radius: 7
+        visible: arena.pointerVisible
+        x: arena.px - 9
+        y: arena.py - 9
+        width: 18
+        height: 18
+        radius: 9
         color: root.ink
         border.width: 2
         border.color: root.bg
@@ -182,15 +194,20 @@ Rectangle {
         onPositionChanged: e => {
             if (arena.ready) {
                 arena.keyboard = false;
-                arena.updatePoint(e.x, e.y, Date.now());
+                arena.updatePoint(e.x, e.y, bridge.nowMs());
             }
         }
-        onPressed: e => arena.press(e.x, e.y)
+        onPressed: e => {
+            arena.keyboard = false;
+            arena.press(e.x, e.y);
+        }
     }
     Timer {
         interval: 8
         repeat: true
-        running: arena.visible && arena.ready && (mouse.containsMouse || arena.keyboard)
-        onTriggered: arena.updatePoint(arena.keyboard ? arena.rawX : mouse.mouseX, arena.keyboard ? arena.rawY : mouse.mouseY, Date.now())
+        // Don't start the next round's clock merely because the pointer is
+        // still over the previous ring while someone reads the instructions.
+        running: arena.visible && arena.ready && arena.started > 0 && !arena.pausedAt && arena.pointerVisible
+        onTriggered: arena.updatePoint(arena.keyboard ? arena.rawX : mouse.mouseX, arena.keyboard ? arena.rawY : mouse.mouseY, bridge.nowMs())
     }
 }

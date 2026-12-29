@@ -165,6 +165,9 @@ class Flows : public QObject {
         QTest::mouseDClick(window, Qt::LeftButton, {}, pos(field));
         QCOMPARE(cal->property("stage").toInt(), 5);
         QTest::qWait(100);
+        QTest::mouseClick(window, Qt::LeftButton, {}, pos(field, .2));
+        QCOMPARE(cal->property("failed").toInt(), 1);
+        QCOMPARE(cal->property("drops").toInt(), 0);
         for (int i = 0; i < 2; i++) {
             QTest::mousePress(window, Qt::LeftButton, {}, pos(field, .2));
             for (int j = 0; j <= 30; j++)
@@ -178,12 +181,111 @@ class Flows : public QObject {
         QCOMPARE(cal->property("stage").toInt(), 8);
         click("Save A");
         QCOMPARE(c.history().size(), 2);
+        QVERIFY(c.history().first().toMap()["note"].toString().contains("1 missed drop"));
         click("Steady Lab");
         click("Tuned notch");
+        click("Add simulated shake to the dot");
         click("Try targets");
+        QVERIFY(find("arena"));
+        QCOMPARE(find("arena")->property("amplitude").toInt(), 5);
         targets(8);
         QCOMPARE(c.history().size(), 3);
+        QVERIFY(c.history().first().toMap()["note"].toString().contains("simulated movement"));
         QVERIFY(!window->property("session").toBool());
+    }
+    void calibratedNotch() {
+        const auto storage = dir.filePath("tuning.json");
+        {
+            Controller c(true, storage);
+            c.set("algorithm", 4);
+            QCOMPARE(c.cfg()["algorithm"].toInt(), 0);
+            for (int i = 0; i < 1000; ++i)
+                c.sample(10, 5 * std::sin(2 * std::numbers::pi * 6.47 * i / 100.), i / 100.);
+            auto fit = c.fit(0, 0, 0);
+            QVERIFY(std::abs(fit["frequency"].toDouble() - 6.47) < .011);
+            c.finish({{"title", "Quick"}, {"strength", 55}, {"full", false}});
+            QCOMPARE(c.cfg()["algorithm"].toInt(), 0);
+            QQmlApplicationEngine engine;
+            engine.rootContext()->setContextProperty("bridge", &c);
+            engine.load(QUrl("qrc:/ui/Main.qml"));
+            QVERIFY(!engine.rootObjects().isEmpty());
+            window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+            QVERIFY(window && QTest::qWaitForWindowExposed(window));
+            click("Stabilization");
+            click("Tuned notch");
+            QCOMPARE(c.cfg()["algorithm"].toInt(), 4);
+            click("Steady Lab");
+            QVERIFY(find("lab"));
+            QCOMPARE(find("lab")->property("filterHz").toDouble(), fit["frequency"].toDouble());
+            c.selectDevice("trackpad");
+            QCOMPARE(c.cfg()["notchHz100"].toInt(), 0);
+            QCOMPARE(c.cfg()["algorithm"].toInt(), 0);
+            c.selectDevice("mouse");
+        }
+        Controller c(true, storage);
+        QCOMPARE(c.cfg()["algorithm"].toInt(), 4);
+        QVERIFY(c.cfg()["notchHz100"].toInt() > 640);
+        c.fit(0, 0, 0);
+        c.finish({{"title", "Skipped hold"}, {"strength", 42}});
+        QCOMPARE(c.cfg()["algorithm"].toInt(), 4);
+        for (int i = 0; i < 1000; ++i)
+            c.sample(10, 10, i / 100.);
+        QCOMPARE(c.fit(0, 0, 0)["algorithm"].toInt(), 0);
+        c.finish({{"title", "No peak"}, {"strength", 42}});
+        QCOMPARE(c.cfg()["algorithm"].toInt(), 0);
+        QCOMPARE(c.cfg()["notchHz100"].toInt(), 0);
+    }
+    void labMeasurements() {
+        Controller c(true, dir.filePath("lab.json"));
+        c.set("large", true);
+        c.set("reduce", true);
+        c.set("theme", 2);
+        QQmlApplicationEngine engine;
+        engine.rootContext()->setContextProperty("bridge", &c);
+        engine.load(QUrl("qrc:/ui/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(930, 640);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        click("Steady Lab");
+        auto lab = find("lab");
+        QVERIFY(lab);
+        QVERIFY(lab->property("frozen").toBool());
+        QVERIFY(lab->property("jitter").toDouble() > 0);
+        click("Off");
+        QCOMPARE(lab->property("algorithm").toInt(), 3);
+        // No filter must mean exactly zero measured reduction and delay.
+        QCOMPARE(lab->property("jitter").toDouble(), 0.);
+        QCOMPARE(lab->property("lag").toDouble(), 0.);
+        click("Try targets");
+        auto arena = find("arena");
+        QVERIFY(arena);
+        QCOMPARE(arena->property("amplitude").toInt(), 0);
+        QTest::mouseClick(window, Qt::LeftButton, {}, pos(arena));
+        QCOMPARE(arena->property("attempts").toInt(), 1);
+        QCOMPARE(arena->property("hits").toInt(), 0);
+        click("End trial");
+        QVERIFY(c.history().isEmpty());
+        click("Try targets");
+        QCOMPARE(arena->property("attempts").toInt(), 0);
+        // Two misses on one ring count as a single first-try failure.
+        for (int i = 0; i < 2; ++i)
+            QTest::mouseClick(window, Qt::LeftButton, {}, pos(arena));
+        targets(8);
+        QCOMPARE(c.history().size(), 1);
+        const auto entry = c.history().first().toMap();
+        QCOMPARE(entry["strength"].toInt(), 0);
+        QVERIFY(entry["note"].toString().contains("No added shake"));
+        const auto rows = entry["rows"].toList();
+        QCOMPARE(rows.size(), 1);
+        const auto score = rows.first().toMap();
+        QCOMPARE(score["firstHits"].toInt(), 7);
+        QCOMPARE(score["count"].toInt(), 8);
+        QCOMPARE(score["accuracy"].toInt(), 88);
+        QCOMPARE(score["misses"].toInt(), 2);
+        QVERIFY(score["ms"].toInt() > 0);
+        QCOMPARE(c.cfg()["algorithm"].toInt(), 0);
     }
 };
 int main(int argc, char **argv) {

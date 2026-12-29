@@ -81,6 +81,10 @@ class Mac final : public Input {
     }
     CGEventRef handle(CGEventType type, CGEventRef event) {
         auto begin = Clock::now();
+        // A tap can deliver events between the worker loop's 20 ms polls.
+        // After expiry even the timeout recovery path must remain inactive.
+        if (!running || policy.expired(begin))
+            return event;
         if (type == kCGEventTapDisabledByTimeout || type == kCGEventTapDisabledByUserInput) {
             bool drag = pointer.dragging();
             cancel();
@@ -95,8 +99,6 @@ class Mac final : public Input {
             state = 4;
             return event;
         }
-        if (!running)
-            return event;
         event = steady::mac::filterMouse(pointer, active, type, event);
         state = pointer.held ? 3 : pointer.armed ? 2 : 1;
         auto ns =
@@ -158,10 +160,15 @@ class Mac final : public Input {
                 }
                 auto loop = CFRunLoopGetCurrent();
                 auto source = CFMachPortCreateRunLoopSource(nullptr, tap, 0);
-                CFRunLoopAddSource(loop, source, kCFRunLoopDefaultMode);
-                CGEventTapEnable(tap, true);
-                state = 1;
-                signal.set_value(true);
+                if (source) {
+                    CFRunLoopAddSource(loop, source, kCFRunLoopDefaultMode);
+                    CGEventTapEnable(tap, true);
+                }
+                // Only advertise an active session once the tap can run.
+                if (!source || !CGEventTapIsEnabled(tap))
+                    running = false;
+                state = running ? 1 : 0;
+                signal.set_value(running);
                 while (running) {
                     if (policy.expired()) {
                         running = false;
@@ -185,9 +192,11 @@ class Mac final : public Input {
                 }
                 CGEventTapEnable(tap, false);
                 cancel();
-                CFRunLoopRemoveSource(loop, source, kCFRunLoopDefaultMode);
+                if (source) {
+                    CFRunLoopRemoveSource(loop, source, kCFRunLoopDefaultMode);
+                    CFRelease(source);
+                }
                 CFMachPortInvalidate(tap);
-                CFRelease(source);
                 CFRelease(tap);
                 tap = nullptr;
             }

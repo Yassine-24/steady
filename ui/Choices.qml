@@ -8,7 +8,7 @@ RowLayout {
     property int index: 0
     signal chosen(int value)
     Layout.fillWidth: true
-    spacing: 6
+    spacing: 8
     Repeater {
         model: c.labels
         delegate: Button {
@@ -17,7 +17,7 @@ RowLayout {
             required property string modelData
             Layout.fillWidth: true
             Layout.preferredWidth: 1
-            implicitHeight: Math.max(42, contentItem.implicitHeight + 12)
+            implicitHeight: Math.max(44, contentItem.implicitHeight + 12)
             text: modelData
             focusPolicy: Qt.StrongFocus
             Accessible.name: text
@@ -25,7 +25,7 @@ RowLayout {
             background: Rectangle {
                 radius: 10
                 color: c.index === opt.index ? root.tint : opt.hovered ? root.hover : root.bg
-                border.color: c.index === opt.index || opt.activeFocus ? root.accent : root.edge
+                border.color: c.index === opt.index || opt.activeFocus ? root.accent : root.outline
                 border.width: opt.activeFocus ? 3 : 1
             }
             contentItem: Txt {

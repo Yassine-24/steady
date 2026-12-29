@@ -10,6 +10,9 @@ ColumnLayout {
     property int strength: bridge.cfg.strength
     property int amplitude: 5
     property int hz: 6
+    readonly property real filterHz: algorithm === 4 && bridge.cfg.notchHz100 ? bridge.cfg.notchHz100 / 100 : hz
+    property bool simulate: false
+    readonly property var filters: ["Adaptive", "Exponential", "Moving average", "Off", "Tuned notch"]
     property bool trial: false
     property bool frozen: root.still
     property var result: null
@@ -24,7 +27,6 @@ ColumnLayout {
         graph.generate();
     }
     function test() {
-        bridge.pause();
         root.session = true;
         trial = true;
         result = null;
@@ -41,6 +43,41 @@ ColumnLayout {
         graph.generate()
     onFrozenChanged: if (lab.frozen)
         graph.requestPaint()
+    Card {
+        visible: !lab.trial
+        Layout.fillWidth: true
+        pad: 16
+        gap: 6
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 14
+            Act {
+                text: "Try targets"
+                primary: true
+                symbol: "target"
+                onClicked: lab.test()
+            }
+            CheckBox {
+                text: "Add simulated shake to the dot"
+                checked: enabled && lab.simulate
+                enabled: lab.amplitude > 0
+                implicitHeight: 44
+                font.pixelSize: 15 + root.extra
+                palette.windowText: root.ink
+                palette.text: root.ink
+                palette.base: root.bg
+                palette.mid: root.outline
+                palette.highlight: root.accent
+                palette.light: root.hover
+                onClicked: lab.simulate = checked
+            }
+        }
+        Txt {
+            text: lab.result ? "Last trial   ·   " + lab.result.firstHits + " of " + lab.result.count + " on first try   ·   " + (lab.result.ms / 1000).toFixed(2) + " s per target   ·   See Activity" : "Try eight targets with your " + bridge.deviceName.toLowerCase() + ". System assistance pauses."
+            quiet: true
+            Layout.fillWidth: true
+        }
+    }
     Card {
         visible: !lab.trial
         Layout.fillWidth: true
@@ -63,18 +100,23 @@ ColumnLayout {
         Canvas {
             id: graph
             Layout.fillWidth: true
-            implicitHeight: 178
+            implicitHeight: Math.max(112, Math.min(178, root.height - 640))
+            Accessible.role: Accessible.Graphic
+            Accessible.name: "Simulated movement before and after filtering. " + (lab.amplitude ? lab.jitter.toFixed(1) + "% less oscillation." : "No simulated shake.")
             property bool night: root.dark
             onNightChanged: requestPaint()
             function generate() {
                 if (lab.trial)
                     return;
                 bridge.resetFilter();
-                let data = [], time = 0, energy = 0, delay = 0, total = 0;
-                for (let i = 0; i < 601; i++) {
+                // The graph displays two seconds at 200 Hz after a 0.5 s
+                // warmup. Compare measured RMS over those exact same samples.
+                let data = [], time = 0, energy = 0, inputEnergy = 0, delay = 0, total = 0;
+                for (let i = 0; i < 500; i++) {
                     let t = i / 200, y = lab.amplitude * Math.sin(t * lab.hz * 2 * Math.PI);
-                    let r = bridge.apply(100 * t, y, t, lab.strength, lab.algorithm, lab.hz);
+                    let r = bridge.apply(100 * t, y, t, lab.strength, lab.algorithm, lab.filterHz);
                     if (i >= 100) {
+                        inputEnergy += y * y;
                         energy += r[1] * r[1];
                         delay += (100 * t - r[0]) * 10;
                         time += r[2];
@@ -85,7 +127,7 @@ ColumnLayout {
                 lab.line = data;
                 lab.us = time / total;
                 lab.lag = delay / total;
-                lab.jitter = lab.amplitude ? 100 * (1 - Math.sqrt(2 * energy / total) / lab.amplitude) : 0;
+                lab.jitter = inputEnergy ? 100 * (1 - Math.sqrt(energy / inputEnergy)) : 0;
                 requestPaint();
             }
             onPaint: {
@@ -138,7 +180,7 @@ ColumnLayout {
         RowLayout {
             spacing: 18
             Repeater {
-                model: ["Original", "With tremor", "Filtered"]
+                model: ["Straight path", "Simulated", "Filtered"]
                 delegate: Row {
                     required property string modelData
                     required property int index
@@ -153,7 +195,6 @@ ColumnLayout {
                     Txt {
                         text: modelData
                         quiet: true
-                        px: 13
                     }
                 }
             }
@@ -161,9 +202,8 @@ ColumnLayout {
                 Layout.fillWidth: true
             }
             Txt {
-                text: "100 px/s   ·   2 seconds"
+                text: "100 px/s   ·   2 s"
                 quiet: true
-                px: 12
             }
         }
         Rule {}
@@ -172,7 +212,7 @@ ColumnLayout {
             Layout.fillWidth: true
             columnSpacing: 18
             Repeater {
-                model: [["Oscillation removed", lab.amplitude ? lab.jitter.toFixed(1) + "%" : "—"], ["Simulated delay", lab.lag.toFixed(1) + " ms"], ["Filter compute", lab.us.toFixed(2) + " µs"]]
+                model: [["Shake reduction", lab.amplitude ? lab.jitter.toFixed(1) + "%" : "—"], ["Simulated delay", lab.lag.toFixed(1) + " ms"], ["Filter time", lab.us.toFixed(2) + " µs"]]
                 delegate: ColumnLayout {
                     required property var modelData
                     Layout.fillWidth: true
@@ -181,7 +221,6 @@ ColumnLayout {
                     Txt {
                         text: modelData[0]
                         quiet: true
-                        px: 13
                     }
                     Txt {
                         text: modelData[1]
@@ -197,14 +236,14 @@ ColumnLayout {
         Layout.fillWidth: true
         gap: 14
         Choices {
-            labels: ["Adaptive", "Exponential", "Moving average", "Off", "Tuned notch"]
+            labels: lab.filters
             index: lab.algorithm
             onChosen: i => lab.algorithm = i
         }
         Txt {
             visible: lab.algorithm === 4
             Layout.fillWidth: true
-            text: "Lab only. The notch is tuned to the simulated frequency. Real movements may differ."
+            text: bridge.cfg.notchHz100 ? "Using your calibrated frequency of " + lab.filterHz.toFixed(2) + " Hz. The frequency slider changes only the simulation." : "Preview only. The filter follows the simulated frequency. Complete Calibration to tune it to your movement."
             quiet: true
             px: 13
         }
@@ -235,56 +274,39 @@ ColumnLayout {
             }
         }
     }
-    RowLayout {
-        visible: !lab.trial
-        Act {
-            text: "Try targets"
-            primary: true
-            symbol: "target"
-            onClicked: lab.test()
-        }
-        Txt {
-            visible: !lab.result
-            text: "Uses these Lab settings and pauses system assistance."
-            quiet: true
-            Layout.fillWidth: true
-            px: 13
-        }
-        Txt {
-            visible: !!lab.result
-            text: lab.result ? lab.result.accuracy + "% first try  ·  " + lab.result.ms + " ms per target  ·  Saved to Activity" : ""
-            Layout.fillWidth: true
-            quiet: true
-        }
-    }
     Card {
         visible: lab.trial
         Layout.fillWidth: true
         Txt {
-            text: "Click each ring with the pointer dot"
+            text: "Move the dot into each ring and click"
             heavy: true
             px: 19
+            Layout.fillWidth: true
         }
         Txt {
-            text: range.hits + " of 8 targets   ·   " + (range.attempts - range.hits) + " misses   ·   " + range.micros.toFixed(2) + " µs last filter step"
+            text: range.hits + " of 8 targets   ·   Misses " + (range.attempts - range.hits) + "   ·   " + lab.filters[lab.algorithm] + "   ·   " + (range.amplitude ? "Simulated shake" : "No added shake")
             quiet: true
+            Layout.fillWidth: true
         }
         Range {
             id: range
             Layout.fillWidth: true
             implicitHeight: 310
-            strength: lab.strength
+            strength: lab.algorithm === 3 ? 0 : lab.strength
             algo: lab.algorithm
-            amplitude: lab.amplitude
+            amplitude: lab.simulate ? lab.amplitude : 0
             hz: lab.hz
+            filterHz: lab.filterHz
             onComplete: score => {
                 score.label = "Lab";
                 lab.result = score;
+                let filter = lab.filters[lab.algorithm] + (lab.algorithm === 4 ? " at " + lab.filterHz + " Hz" : "");
+                let simulation = range.amplitude ? lab.hz + " Hz, " + range.amplitude + " px simulated movement" : "No added shake";
                 bridge.saveTrial({
                     title: "Lab target test",
-                    strength: lab.strength,
+                    strength: range.strength,
                     rows: [score],
-                    note: ["Adaptive", "Exponential", "Moving average", "Off", "Tuned notch"][lab.algorithm] + "  ·  " + lab.hz + " Hz, " + lab.amplitude + " px simulated movement"
+                    note: filter + "  ·  " + simulation + "  ·  Misses " + score.misses
                 });
                 lab.leave();
             }

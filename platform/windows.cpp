@@ -69,6 +69,10 @@ class Windows final : public Input, public QAbstractNativeEventFilter {
             if (!(event.flags & LLMHF_INJECTED) &&
                 (message == WM_MOUSEMOVE || message == WM_LBUTTONDOWN || message == WM_LBUTTONUP)) {
                 auto before = Clock::now();
+                // Do not filter events arriving after the trial deadline while
+                // the message pump is still processing a batch.
+                if (self->policy.expired(before))
+                    return CallNextHookEx(nullptr, code, message, param);
                 auto suppress = self->handle(message, event, before);
                 auto elapsed =
                     std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - before)
@@ -133,6 +137,8 @@ class Windows final : public Input, public QAbstractNativeEventFilter {
         QCoreApplication::instance()->removeNativeEventFilter(this);
     }
     bool shortcuts(char pause, char drag, std::function<void(bool)> callback) override {
+        if (pause < 'A' || pause > 'Z' || drag < 'A' || drag > 'Z' || pause == drag)
+            return false;
         unregisterKeys();
         hotkey = std::move(callback);
         constexpr UINT mods = MOD_CONTROL | MOD_ALT | MOD_NOREPEAT;
@@ -183,7 +189,8 @@ class Windows final : public Input, public QAbstractNativeEventFilter {
                     state = pointer.armed ? 2 : 1;
                 }
                 MsgWaitForMultipleObjects(0, nullptr, FALSE, 20, QS_ALLINPUT);
-                while (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE)) {
+                while (running && !policy.expired() &&
+                       PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE)) {
                     TranslateMessage(&msg);
                     DispatchMessage(&msg);
                 }

@@ -106,7 +106,7 @@ ColumnLayout {
                 }
             }
             Txt {
-                text: "First-click accuracy  ·  Average time per target  ·  " + rec.r.strength + "% strength"
+                text: (rec.r.device ? rec.r.device + "  ·  " : "") + "First-click accuracy  ·  Time per target  ·  " + (rec.r.strength ?? "—") + "% strength"
                 px: 13
                 quiet: true
                 Layout.fillWidth: true

@@ -46,7 +46,7 @@ AbstractButton {
         width: 44
         height: 26
         radius: 13
-        color: t.checked ? root.accent : (root.dark ? "#535967" : "#a3abba")
+        color: t.checked ? root.accent : (root.dark ? "#747e91" : "#717d91")
         Rectangle {
             width: 22
             height: 22

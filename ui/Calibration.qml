@@ -21,15 +21,19 @@ ColumnLayout {
     property int line: 0
     property int responses: 0
     property int drops: 0
+    property bool missedDrop: false
     property double start: 0
     property int remainingTime: 10
     property bool skipped: false
+    property bool skippedDrag: false
     property bool lag: false
-    property var titles: ["", "Resting stability", "Point and click", "Trace the line", "Click stability", "Drag and drop", "Setting A", "Setting B", "Which felt better?"]
-    property var hints: ["", "Click the center, then hold the pointer as still as feels comfortable for 10 seconds.", "Click the rings using your usual movement. The small dot marks your position.", "Click the filled circle, follow the line without holding down the button, then click the ring.", "", "Drag the filled circle into the ring and release. Try it twice.", "Use the small dot to click the rings. Notice how it feels when you change direction.", "Repeat the same exercise with the second setting. You decide which to keep.", "Choose the setting you feel most comfortable using. You can also keep your original settings."]
+    readonly property int step: full || stage <= 2 ? stage : stage - 3
+    readonly property var titles: ["", "Rest your hand", "Without smoothing", "Trace the line", "Click stability", "Drag and drop", "Setting A", "Setting B", "Which felt better?"]
+    readonly property var hints: ["", "Click Start once and release. Rest your hand for 10 seconds. It’s fine if the pointer moves.", "Move the dot into each ring and click. Take your time. You’ll try the same six rings with two settings.", "Click the filled circle. Follow the line without holding the button, then click the ring.", "", "Drag the solid circle to the ring and release. You can skip this step if dragging is difficult.", "Click the six rings again. Notice how the dot feels when you change direction.", "Try the same six rings with the second setting. You can compare the results next.", "Pick the one that felt easier. Each round had six targets. You can repeat both or leave your settings as they are."]
     function leave() {
         rest.stop();
         skipped = false;
+        skippedDrag = false;
         root.session = false;
         bridge.clearSamples();
         stage = 0;
@@ -41,6 +45,7 @@ ColumnLayout {
         slip = 0;
         deviation = 0;
         lag = false;
+        missedDrop = false;
         remainingTime = 10;
         trace.tracing = false;
         referenceScore = a = b = null;
@@ -62,7 +67,6 @@ ColumnLayout {
     }
     function begin(comprehensive) {
         leave();
-        bridge.pause();
         root.session = true;
         full = comprehensive;
         stage = 1;
@@ -72,7 +76,7 @@ ColumnLayout {
         targets.begin();
     }
     function compare() {
-        fit = bridge.fit(1 - referenceScore.accuracy / 100, deviation, slip);
+        fit = bridge.fit(1 - referenceScore.firstHits / referenceScore.count, deviation, slip);
         trial(6);
     }
     function save(which) {
@@ -82,12 +86,14 @@ ColumnLayout {
             note = "Chose " + which + "  ·  Resting exercise skipped";
         if (fit.hz)
             note += "  ·  " + fit.hz.toFixed(1) + " Hz peak";
-        if (full)
-            note += "  ·  " + failed + " missed drops  ·  " + slip.toFixed(1) + " pt click slip";
+        if (full) {
+            let dropsNote = failed === 1 ? "1 missed drop" : failed + " missed drops";
+            note += "  ·  " + (skippedDrag ? "Drag exercise skipped" : dropsNote) + "  ·  " + slip.toFixed(1) + " pt click slip";
+        }
         if (lag)
             note += "  ·  Delay noticed";
         bridge.finish({
-            title: (full ? "Comprehensive" : "Quick") + " calibration",
+            title: (full ? "Full" : "Quick") + " calibration",
             rows: [referenceScore, a, b],
             note: note,
             strength: chosen,
@@ -107,18 +113,19 @@ ColumnLayout {
         gap: 18
         pad: 26
         Txt {
-            text: "Find what feels right"
+            text: "Find what feels right for your " + bridge.deviceName.toLowerCase()
+            Layout.fillWidth: true
             px: 23
             heavy: true
         }
         Txt {
-            text: "Start with your natural movement. Steady will prepare two settings for you to try, then save the one you choose."
+            text: "Try six targets with your usual movement, then repeat with settings A and B. You choose what to save."
             Layout.fillWidth: true
             quiet: true
             px: 15
         }
         Repeater {
-            model: [["Quick", "Hold still for 10 seconds and click targets.", "target"], ["Comprehensive", "Add line tracing, click stability and drag exercises.", "wave"]]
+            model: [["Quick", "Try an optional 10-second hold, then click the targets.", "target"], ["Full", "Also try tracing, clicking and dragging.", "wave"]]
             delegate: Rectangle {
                 id: mode
                 required property var modelData
@@ -166,7 +173,7 @@ ColumnLayout {
             }
         }
         Txt {
-            text: "Both options pause system assistance. You can stop at any time. Raw movements stay in memory only for this session."
+            text: "Both options pause system assistance. Press Esc to stop without saving. Steady discards the pointer positions when you finish."
             quiet: true
             Layout.fillWidth: true
         }
@@ -197,6 +204,7 @@ ColumnLayout {
     Card {
         Layout.fillWidth: true
         visible: cal.stage !== 0
+        gap: 10
         RowLayout {
             Txt {
                 text: cal.titles[cal.stage]
@@ -205,20 +213,21 @@ ColumnLayout {
                 Layout.fillWidth: true
             }
             Txt {
-                text: cal.full ? "Comprehensive" : "Quick"
+                text: bridge.deviceName + "   ·   Step " + cal.step + " of " + (cal.full ? 8 : 5)
                 quiet: true
             }
         }
         Txt {
             Layout.fillWidth: true
-            quiet: true
-            text: cal.stage === 4 ? (cal.responses < 3 ? "Click the circle " + (3 - cal.responses) + " more times with a short pause between clicks." : "Double-click the circle once.") : cal.hints[cal.stage]
+            Layout.minimumHeight: 44
+            px: 16
+            text: cal.stage === 4 ? (cal.responses < 3 ? "Click the circle three times. Pause briefly between clicks." : "Double-click the circle once.") : cal.hints[cal.stage]
         }
         Rectangle {
             id: field
             objectName: "field"
             Layout.fillWidth: true
-            implicitHeight: 290
+            implicitHeight: 268
             color: root.bg
             radius: 14
             visible: [1, 3, 4, 5].includes(cal.stage)
@@ -262,7 +271,7 @@ ColumnLayout {
                     dx = e.x;
                     dy = e.y;
                     if (cal.stage === 1 && !rest.running) {
-                        cal.start = Date.now();
+                        cal.start = bridge.nowMs();
                         rest.start();
                     }
                 }
@@ -275,6 +284,8 @@ ColumnLayout {
                 onDoubleClicked: e => {
                     if (valid && cal.responses >= 3 && cal.stage === 4)
                         cal.stage = 5;
+                    else
+                        e.accepted = false;
                 }
             }
             Timer {
@@ -282,7 +293,7 @@ ColumnLayout {
                 interval: 10
                 repeat: true
                 onTriggered: {
-                    let elapsed = (Date.now() - cal.start) / 1000;
+                    let elapsed = (bridge.nowMs() - cal.start) / 1000;
                     bridge.sample(hold.mouseX, hold.mouseY, elapsed);
                     cal.remainingTime = Math.max(0, Math.ceil(10 - elapsed));
                     if (elapsed >= 10) {
@@ -306,8 +317,8 @@ ColumnLayout {
                     x: trace.ax
                     y: trace.ay
                     width: Math.hypot(trace.bx - x, trace.by - y)
-                    height: 3
-                    color: root.track
+                    height: 4
+                    color: trace.tracing ? root.accent : root.muted
                     transformOrigin: Item.Left
                     rotation: Math.atan2(trace.by - y, trace.bx - x) * 180 / Math.PI
                 }
@@ -332,6 +343,7 @@ ColumnLayout {
                 MouseArea {
                     anchors.fill: parent
                     hoverEnabled: true
+                    preventStealing: true
                     onPositionChanged: e => {
                         if (!trace.tracing)
                             return;
@@ -377,18 +389,25 @@ ColumnLayout {
                     y: parent.height * .5 - 24
                     MouseArea {
                         anchors.fill: parent
+                        preventStealing: true
                         drag.target: ball
+                        drag.smoothed: false
                         drag.minimumX: 0
                         drag.maximumX: drop.width - ball.width
                         drag.minimumY: 0
                         drag.maximumY: drop.height - ball.height
+                        function returnBall() {
+                            ball.x = Qt.binding(() => drop.width * .2 - 24);
+                            ball.y = Qt.binding(() => drop.height * .5 - 24);
+                        }
+                        onCanceled: returnBall()
                         onReleased: {
-                            if (Math.hypot(ball.x + 24 - zone.x - 42, ball.y + 24 - zone.y - 42) <= 42)
+                            cal.missedDrop = Math.hypot(ball.x + 24 - zone.x - 42, ball.y + 24 - zone.y - 42) > 42;
+                            if (!cal.missedDrop)
                                 cal.drops++;
                             else
                                 cal.failed++;
-                            ball.x = drop.width * .2 - 24;
-                            ball.y = drop.height * .5 - 24;
+                            returnBall();
                             if (cal.drops === 2)
                                 cal.compare();
                         }
@@ -400,13 +419,14 @@ ColumnLayout {
             id: targets
             visible: [2, 6, 7].includes(cal.stage)
             Layout.fillWidth: true
-            implicitHeight: 288
+            implicitHeight: 268
             count: 6
             strength: cal.stage === 6 ? cal.fit.a : cal.stage === 7 ? cal.fit.b : 0
-            algo: cal.stage === 2 ? 3 : bridge.cfg.algorithm
+            algo: cal.stage === 2 ? 3 : (cal.fit.algorithm ?? 0)
+            filterHz: cal.fit.frequency ?? 0
             onComplete: score => {
                 if (cal.stage === 2) {
-                    score.label = "Original";
+                    score.label = "Unfiltered";
                     cal.referenceScore = score;
                     if (cal.full)
                         cal.stage = 3;
@@ -424,14 +444,21 @@ ColumnLayout {
             }
         }
         Txt {
-            visible: targets.visible || cal.stage === 3 || cal.stage === 5
-            quiet: true
-            text: targets.visible ? targets.hits + " of 6 targets" : cal.stage === 3 ? (cal.line + 1) + " of 3 lines" : cal.drops + " of 2 placements"
+            visible: targets.visible || (cal.stage >= 3 && cal.stage <= 5)
+            Layout.fillWidth: true
+            color: cal.stage === 5 && cal.missedDrop ? root.red : root.muted
+            text: targets.visible ? targets.hits + " of 6 targets" : cal.stage === 3 ? "Line " + (cal.line + 1) + " of 3   ·   " + (trace.tracing ? "Follow the line to the ring." : "Click the filled circle to start.") : cal.stage === 4 ? cal.responses + " of 3 single clicks" : cal.drops + " of 2 placements" + (cal.missedDrop ? "   ·   Missed the ring. Try again." : "")
         }
         ColumnLayout {
             visible: cal.stage === 8
             Layout.fillWidth: true
             spacing: 10
+            Txt {
+                visible: !cal.skipped && (!!cal.fit.hz || bridge.cfg.algorithm === 4)
+                Layout.fillWidth: true
+                quiet: true
+                text: cal.fit.hz ? ("Steady detected a regular pattern at " + cal.fit.hz.toFixed(2) + " Hz. " + (bridge.cfg.algorithm === 4 ? "Both settings use this new tune." : "Save A or B to make Tuned notch available in Stabilization.")) : "No regular pattern found. Both settings use Adaptive."
+            }
             Repeater {
                 model: cal.stage === 8 ? [cal.referenceScore, cal.a, cal.b] : []
                 delegate: Rectangle {
@@ -446,20 +473,17 @@ ColumnLayout {
                         anchors.fill: parent
                         anchors.margins: 15
                         Txt {
-                            text: score.index ? "Setting " + score.modelData.label : "Original"
+                            text: score.index ? score.modelData.label + "   ·   " + (score.index === 1 ? cal.fit.a : cal.fit.b) + "% strength" : "Unfiltered"
                             heavy: true
                             Layout.fillWidth: true
                         }
                         Txt {
-                            text: score.modelData.accuracy + "% first try"
-                            Layout.preferredWidth: 148
+                            text: score.modelData.firstHits + " of " + score.modelData.count + " on first try"
+                            Layout.preferredWidth: 164
                         }
                         Txt {
-                            text: score.modelData.ms + " ms / target"
-                            Layout.preferredWidth: 158
-                        }
-                        Txt {
-                            text: (score.index === 1 ? cal.fit.a : score.index === 2 ? cal.fit.b : 0) + "%"
+                            text: (score.modelData.ms / 1000).toFixed(2) + " s per target"
+                            Layout.preferredWidth: 152
                             quiet: true
                         }
                     }
@@ -467,10 +491,16 @@ ColumnLayout {
             }
             CheckBox {
                 text: "I noticed a delay"
+                implicitHeight: 44
+                font.pixelSize: 15 + root.extra
                 checked: cal.lag
                 onClicked: cal.lag = checked
                 palette.windowText: root.ink
                 palette.text: root.ink
+                palette.base: root.bg
+                palette.mid: root.outline
+                palette.highlight: root.accent
+                palette.light: root.hover
             }
             RowLayout {
                 Act {
@@ -485,7 +515,10 @@ ColumnLayout {
                 }
                 Act {
                     text: "Try both again"
-                    onClicked: cal.trial(6)
+                    onClicked: {
+                        cal.lag = false;
+                        cal.trial(6);
+                    }
                 }
             }
         }
@@ -513,10 +546,12 @@ ColumnLayout {
             }
             Act {
                 visible: cal.stage >= 3 && cal.stage <= 5
-                text: "Skip to comparison"
+                text: cal.stage === 5 ? "Skip dragging" : "Skip to comparison"
                 plain: true
                 onClicked: {
-                    cal.full = false;
+                    // Keep the click measurements when only dragging is skipped.
+                    cal.skippedDrag = cal.stage === 5;
+                    cal.full = cal.skippedDrag;
                     cal.compare();
                 }
             }

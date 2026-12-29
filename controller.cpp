@@ -2,14 +2,128 @@
 #include <QApplication>
 #include <QPainter>
 using namespace steady;
-QVariantMap Controller::defaults() {
-    return {{"strength", 55},  {"horizontal", 100}, {"vertical", 100}, {"precision", false},
-            {"protect", true}, {"repeats", false},  {"repeatMs", 85},  {"radius", 5},
-            {"algorithm", 0},  {"pauseKey", "S"},   {"dragKey", "D"},  {"results", QVariantList{}},
-            {"reduce", false}, {"large", false},    {"theme", 0}};
+namespace {
+QVariantMap deviceRow(Device device) {
+    const auto s = deviceDefaults(device);
+    return {{"strength", qRound(s.strength * 100)},
+            {"horizontal", 100},
+            {"vertical", 100},
+            {"precision", false},
+            {"protect", true},
+            {"repeats", false},
+            {"repeatMs", 85},
+            {"radius", qRound(s.lockRadius)},
+            {"algorithm", 0},
+            {"notchHz100", 0}};
+}
+QVariantMap newProfile() {
+    return {{"mouse", deviceRow(Device::Mouse)},
+            {"trackpad", deviceRow(Device::Trackpad)},
+            {"device", "mouse"},
+            {"pauseKey", "S"},
+            {"dragKey", "D"},
+            {"results", QVariantList{}},
+            {"reduce", false},
+            {"large", false},
+            {"theme", 0}};
+}
+QVariantMap flatten(QVariantMap row) {
+    const auto device = row.value("device").toString();
+    auto values = row.value(device).toMap();
+    row.remove("mouse");
+    row.remove("trackpad");
+    row.insert(values);
+    return row;
+}
+// QML sliders send doubles, while JSON integers arrive as qlonglong.
+QVariant validated(const QString &key, const QVariant &v, const QVariant &fallback) {
+    if (key.endsWith("Key")) {
+        auto letter = v.toString().trimmed().toUpper();
+        return letter.size() == 1 && letter[0] >= 'A' && letter[0] <= 'Z' ? QVariant(letter)
+                                                                          : fallback;
+    }
+    if (fallback.typeId() == QMetaType::Int) {
+        if (v.typeId() != QMetaType::Int && v.typeId() != QMetaType::LongLong &&
+            v.typeId() != QMetaType::Double)
+            return fallback;
+        int min = key == "radius" ? 1 : key == "repeatMs" ? 30 : 0;
+        int max = key == "radius"                        ? 12
+                  : key == "repeatMs"                    ? 200
+                  : key == "algorithm" || key == "theme" ? 2
+                                                         : 100;
+        auto n = v.toDouble();
+        if (key == "notchHz100")
+            return n >= 200 && n <= 1200 && n == std::floor(n) ? QVariant(int(n)) : fallback;
+        if (key == "algorithm" && n == 4)
+            return 4;
+        return n >= min && n <= max && std::floor(n) == n ? QVariant(int(n)) : fallback;
+    }
+    return v.typeId() == fallback.typeId() ? v : fallback;
+}
+QVariantMap readProfile(const QVariantMap &src, bool legacy) {
+    auto row = newProfile();
+    for (auto key : {"large", "reduce", "theme", "pauseKey", "dragKey"})
+        row[key] = validated(key, src.value(key), row.value(key));
+    if (row["pauseKey"] == row["dragKey"])
+        row["dragKey"] = row["pauseKey"] == "D" ? "S" : "D";
+    if (!legacy && src.value("device") == "trackpad")
+        row["device"] = "trackpad";
+    // The old shared settings become the Mouse setup. Earlier scores have
+    // no device tag, so they remain in shared history without a guessed label.
+    for (auto device : {"mouse", "trackpad"}) {
+        auto saved = legacy ? src : src.value(device).toMap();
+        auto setup = row[device].toMap();
+        for (auto it = setup.begin(); it != setup.end(); ++it)
+            it.value() = validated(it.key(), saved.value(it.key()), it.value());
+        if (legacy)
+            setup["notchHz100"] = 0;
+        if (setup["algorithm"] == 4 && !setup["notchHz100"].toInt())
+            setup["algorithm"] = 0;
+        row[device] = setup;
+        if (legacy)
+            break;
+    }
+    QVariantList results;
+    for (const auto &entry : src.value("results").toList()) {
+        auto result = entry.toMap();
+        if (!result.contains("title"))
+            continue;
+        QVariantList scores;
+        for (const auto &value : result.value("rows").toList()) {
+            auto score = value.toMap();
+            if (score.contains("label") && score.contains("ms") && score.contains("accuracy")) {
+                score["accuracy"] = std::clamp(score["accuracy"].toInt(), 0, 100);
+                score["ms"] = std::max(0, score["ms"].toInt());
+                scores.append(score);
+            }
+        }
+        result["rows"] = scores;
+        results.append(result);
+        if (results.size() == 20)
+            break;
+    }
+    row["results"] = results;
+    return row;
+}
+} // namespace
+
+QVariantMap Controller::defaults() { return flatten(newProfile()); }
+QVariantMap Controller::cfg() const { return flatten(records.value(selected).toMap()); }
+void Controller::put(const QString &key, const QVariant &value) {
+    auto row = records.value(selected).toMap();
+    if (row.contains(key)) {
+        row[key] = value;
+    } else {
+        auto device = row.value("device").toString();
+        auto setup = row.value(device).toMap();
+        setup[key] = value;
+        row[device] = setup;
+    }
+    records[selected] = row;
 }
 Controller::Controller(bool test, QString storage) : file(storage), testing(test) {
     load();
+    activeSettings = settings();
     label = menu.addAction("Steady");
     label->setEnabled(false);
     menu.addAction("Open Steady", this, &Controller::showWindow);
@@ -49,43 +163,33 @@ void Controller::load() {
     QFile f(file);
     auto data = f.open(QFile::ReadOnly) ? QJsonDocument::fromJson(f.readAll()).toVariant().toMap()
                                         : QVariantMap{};
-    if (data["version"].toInt() == 1) {
-        auto list = data["profiles"].toMap();
+    int version = data.value("version").toInt();
+    if (version == 1 || version == 2) {
+        auto list = data.value("profiles").toMap();
         for (auto i = list.cbegin(); i != list.cend(); ++i) {
-            auto row = defaults(), src = i.value().toMap();
-            if (src.isEmpty() || i.key().trimmed().isEmpty() || i.key().size() > 26)
-                continue;
-            for (auto k = row.begin(); k != row.end(); ++k) {
-                if (!src.contains(k.key()))
-                    continue;
-                auto v = src[k.key()];
-                if (k.value().typeId() == QMetaType::Int) {
-                    int n = v.toInt();
-                    if (n >= 0 && n <= 200)
-                        k.value() = n;
-                } else if (k.value().typeId() == v.typeId())
-                    k.value() = v;
-            }
-            if (row["algorithm"].toInt() > 2 || row["theme"].toInt() > 2)
-                continue;
-            records[i.key()] = row;
+            auto src = i.value().toMap();
+            if (!src.isEmpty() && !i.key().trimmed().isEmpty() && i.key().size() <= 26)
+                records[i.key()] = readProfile(src, version == 1);
         }
-        selected = data["selected"].toString();
+        selected = data.value("selected").toString();
     }
     if (!records.contains("Everyday"))
-        records["Everyday"] = defaults();
+        records["Everyday"] = newProfile();
     if (!records.contains(selected))
         selected = "Everyday";
 }
-void Controller::persist() {
+bool Controller::persist() {
     QDir().mkpath(QFileInfo(file).absolutePath());
     QSaveFile f(file);
     QByteArray data =
         QJsonDocument::fromVariant(
-            QVariantMap{{"version", 1}, {"selected", selected}, {"profiles", records}})
+            QVariantMap{{"version", 2}, {"selected", selected}, {"profiles", records}})
             .toJson();
-    if (!f.open(QIODevice::WriteOnly) || f.write(data) != data.size() || !f.commit())
-        emit message("Couldn’t save changes. Check your storage.");
+    if (!f.open(QIODevice::WriteOnly) || f.write(data) != data.size() || !f.commit()) {
+        emit message("Changes only apply until you quit. Check your storage and try again.");
+        return false;
+    }
+    return true;
 }
 Settings Controller::settings() const {
     auto m = cfg();
@@ -99,6 +203,8 @@ Settings Controller::settings() const {
     s.repeatMs = std::clamp(m["repeatMs"].toInt(), 30, 200);
     s.lockRadius = std::clamp(m["radius"].toInt(), 1, 12);
     s.algorithm = m["algorithm"].toInt();
+    if (s.algorithm == 4)
+        s.frequency = m["notchHz100"].toInt() * .01;
     return s;
 }
 void Controller::bind() {
@@ -116,15 +222,24 @@ void Controller::bind() {
                                      toggle();
                              });
 }
-void Controller::save() {
-    persist();
-    input->configure(settings());
+bool Controller::save() {
+    const bool saved = persist();
+    activeSettings = settings();
+    input->configure(activeSettings);
     emit changed();
     updateTray();
+    return saved;
 }
 void Controller::set(QString key, QVariant value) {
     auto m = cfg();
-    if (!m.contains(key) || m[key] == value)
+    if (!m.contains(key) || key == "results" || key == "device" || key == "notchHz100")
+        return;
+    value = validated(key, value, m[key]);
+    if (key == "algorithm" && value == 4 && !m["notchHz100"].toInt()) {
+        emit message("Complete the resting test to tune this filter first.");
+        return;
+    }
+    if (m[key] == value)
         return;
     if (key.endsWith("Key")) {
         if (value == m[key == "dragKey" ? "pauseKey" : "dragKey"]) {
@@ -132,20 +247,45 @@ void Controller::set(QString key, QVariant value) {
             emit changed();
             return;
         }
-        auto old = m;
-        m[key] = value;
-        records[selected] = m;
+        const bool previousWorked = bound;
+        put(key, value);
         bind();
-        if (!bound) {
-            records[selected] = old;
+        if (!bound && previousWorked) {
+            put(key, m[key]);
             bind();
-            emit message("Shortcut unavailable. Choose another letter.");
+            if (!bound)
+                pause();
+            emit message(bound ? "Shortcut unavailable. Your previous shortcut still works."
+                               : "Assistance paused. Choose available shortcuts in Settings.");
+            emit changed();
+            return;
+        }
+        if (!bound) {
+            // Both letters can already be taken when opening a profile.
+            // Let the user change the second one before trying to start.
+            pause();
+            emit message("A shortcut is still in use. Try changing the other letter too.");
+            emit changed();
+            return;
         }
     } else {
-        m[key] = value;
-        records[selected] = m;
+        put(key, value);
     }
     save();
+}
+void Controller::selectDevice(QString device) {
+    if ((device != "mouse" && device != "trackpad") || cfg().value("device") == device)
+        return;
+    if (exercising) {
+        emit message("Finish the exercise before changing devices.");
+        return;
+    }
+    const bool wasActive = state() != 0;
+    pause();
+    clearSamples();
+    put("device", device);
+    if (save() && wasActive)
+        emit message(deviceName() + " selected. Assistance paused. Resume from Overview.");
 }
 void Controller::choose(QString name) {
     if (!records.contains(name))
@@ -153,8 +293,8 @@ void Controller::choose(QString name) {
     pause();
     selected = name;
     bind();
-    save();
-    emit message("Profile selected. Assistance is paused.");
+    if (save())
+        emit message("Profile selected. Assistance is paused.");
 }
 void Controller::duplicate(QString name) {
     name = name.trimmed().left(26);
@@ -162,7 +302,7 @@ void Controller::duplicate(QString name) {
         emit message("Choose a new profile name.");
         return;
     }
-    auto m = cfg();
+    auto m = records.value(selected).toMap();
     m["results"] = QVariantList{};
     records[name] = m;
     choose(name);
@@ -175,10 +315,10 @@ void Controller::removeProfile() {
 }
 void Controller::reset() {
     pause();
-    records[selected] = defaults();
+    records[selected] = newProfile();
     bind();
-    save();
-    emit message("Profile reset. Assistance is paused.");
+    if (save())
+        emit message("Profile reset. Assistance is paused.");
 }
 QString Controller::status() const {
     switch (state()) {
@@ -211,7 +351,7 @@ void Controller::updateTray() {
 #else
     const QString modifiers = QStringLiteral("    Ctrl + Alt + ");
 #endif
-    label->setText(status() + "  ·  " + selected);
+    label->setText(status() + "  ·  " + selected + "  ·  " + deviceName());
     power->setText((state() ? "Pause" : "Enable assistance") + modifiers +
                    cfg()["pauseKey"].toString());
     drag->setEnabled(state() > 0 && !seconds);
@@ -262,7 +402,7 @@ void Controller::enable(bool trial) {
     refresh();
     if (!permission()) {
         emit showWindow();
-        emit needsAccess();
+        emit needsAccess(trial);
         return;
     }
     if (!bound) {
@@ -270,7 +410,10 @@ void Controller::enable(bool trial) {
         emit message("Set available shortcuts in Settings first.");
         return;
     }
-    if (!input->start(settings(), trial)) {
+    if (state())
+        return;
+    if (!input->start(activeSettings, trial)) {
+        pause();
         emit showWindow();
 #ifdef Q_OS_MACOS
         emit message("Couldn’t start. Check Accessibility access and reopen Steady.");
@@ -312,7 +455,7 @@ void Controller::arm() {
 }
 QVariantList Controller::apply(double x, double y, double seconds, int percent, int algorithm,
                                double hz) {
-    auto s = settings();
+    auto s = activeSettings;
     s.frequency = hz;
     s.strength = percent * .01;
     if (algorithm >= 0)
@@ -329,30 +472,37 @@ void Controller::sample(double x, double y, double t) {
 }
 QVariantMap Controller::fit(double miss, double deviation, double slip) {
     auto a = evaluate(samples, miss, deviation, slip);
+    measuredHz100 = samples.empty() ? cfg()["notchHz100"].toInt() : qRound(a.hz * 100);
+    const int algorithm =
+        activeSettings.algorithm == 4 && !measuredHz100 ? 0 : activeSettings.algorithm;
     return {{"a", qRound(a.steady * 100)},
             {"b", qRound(a.responsive * 100)},
+            {"algorithm", algorithm},
+            {"frequency", measuredHz100 * .01},
             {"hz", a.hz},
             {"rms", a.rms},
             {"radius", qRound(a.radius)}};
 }
 void Controller::saveTrial(QVariantMap r) {
-    auto m = cfg();
     auto rows = history();
+    r["device"] = deviceName();
     r["when"] = QDateTime::currentDateTime().toString("MMM d, h:mm ap");
     rows.prepend(r);
     while (rows.size() > 20)
         rows.removeLast();
-    m["results"] = rows;
-    records[selected] = m;
-    save();
+    put("results", rows);
+    if (save() && r.contains("full"))
+        emit message("Saved to " + selected + " · " + deviceName() + ".");
 }
 void Controller::finish(QVariantMap r) {
-    auto m = cfg();
-    m["strength"] = r["strength"].toInt();
+    if (!samples.empty()) {
+        put("notchHz100", measuredHz100);
+        if (!measuredHz100 && activeSettings.algorithm == 4)
+            put("algorithm", 0);
+    }
+    put("strength", std::clamp(r["strength"].toInt(), 0, 100));
     if (r["full"].toBool())
-        m["radius"] = r["radius"].toInt();
-    records[selected] = m;
+        put("radius", std::clamp(r["radius"].toInt(), 1, 12));
     saveTrial(r);
     clearSamples();
-    emit message("Saved to " + selected + ".");
 }

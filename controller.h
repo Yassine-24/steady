@@ -9,6 +9,7 @@ class Controller : public QObject {
     Q_PROPERTY(QVariantMap cfg READ cfg NOTIFY changed)
     Q_PROPERTY(QStringList profiles READ profiles NOTIFY changed)
     Q_PROPERTY(QString profile READ profile NOTIFY changed)
+    Q_PROPERTY(QString deviceName READ deviceName NOTIFY changed)
     Q_PROPERTY(QVariantList history READ history NOTIFY changed)
     Q_PROPERTY(QString status READ status NOTIFY live)
     Q_PROPERTY(int state READ state NOTIFY live)
@@ -26,6 +27,7 @@ class Controller : public QObject {
     QAction *power, *drag, *label;
     QString file, selected = "Everyday";
     QVariantMap records;
+    steady::Settings activeSettings;
     QTimer poll;
     QElapsedTimer deadline;
     int seconds = 0;
@@ -34,20 +36,25 @@ class Controller : public QObject {
     bool bound = false, testing;
     steady::Filter preview;
     std::vector<steady::Sample> samples;
+    int measuredHz100 = 0;
     Input::Metrics stats{};
     void refresh();
-    void save();
+    bool save();
     void bind();
     steady::Settings settings() const;
     void updateTray();
     void load();
-    void persist();
+    bool persist();
+    void put(const QString &key, const QVariant &value);
 
   public:
     Controller(bool testing, QString storage);
     ~Controller();
     static QVariantMap defaults();
-    QVariantMap cfg() const { return records.value(selected).toMap(); }
+    QVariantMap cfg() const;
+    QString deviceName() const {
+        return cfg().value("device") == "trackpad" ? "Trackpad" : "Mouse";
+    }
     QStringList profiles() const { return records.keys(); }
     QString profile() const { return selected; }
     QVariantList history() const { return cfg()["results"].toList(); }
@@ -74,6 +81,11 @@ class Controller : public QObject {
     QString status() const;
     QString timing() const;
     Q_INVOKABLE void set(QString key, QVariant value);
+    Q_INVOKABLE void selectDevice(QString device);
+    Q_INVOKABLE double nowMs() const {
+        using namespace std::chrono;
+        return duration<double, std::milli>(steady_clock::now().time_since_epoch()).count();
+    }
     Q_INVOKABLE void choose(QString name);
     Q_INVOKABLE void duplicate(QString name);
     Q_INVOKABLE void removeProfile();
@@ -96,6 +108,7 @@ class Controller : public QObject {
                                    int algorithm = -1, double hz = 6);
     Q_INVOKABLE void clearSamples() {
         samples.clear();
+        measuredHz100 = 0;
         preview.reset();
     }
     Q_INVOKABLE void sample(double x, double y, double t);
@@ -107,5 +120,5 @@ class Controller : public QObject {
     void live();
     void message(QString text);
     void showWindow();
-    void needsAccess();
+    void needsAccess(bool trial);
 };

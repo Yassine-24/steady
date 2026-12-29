@@ -110,7 +110,7 @@ ColumnLayout {
                     heavy: true
                 }
                 Txt {
-                    text: "Compare two settings tailored to your movement."
+                    text: "Try two settings for your " + bridge.cfg.device + " and choose the one you prefer."
                     quiet: true
                     Layout.fillWidth: true
                 }

@@ -2,6 +2,8 @@ Steady for Windows | x64 development preview
 
 Extract the entire ZIP first. If the Microsoft Visual C++ x64 runtime is missing, run the included Microsoft-signed VC_redist.x64.exe. Open App\Steady.exe. Leave the DLLs and supporting folders beside it.
 
+Choose Mouse or Trackpad in Settings. Switching pauses assistance. Each has its own movement and click settings. To try the tuned notch, complete the resting test and save a calibration. If Steady finds a consistent pattern, choose Tuned notch in Stabilization.
+
 Steady starts paused. Try Steady Lab or Calibration without enabling pointer assistance. Profiles stay on this computer. The 30-second trial changes movement only.
 
 Ctrl + Alt + S pauses or resumes. The notification area menu can also pause, open the window or quit. In full assistance, Ctrl + Alt + D arms one assisted drag. Click to pick up and click to drop. Some apps may still complete a drop when you pause. Test with disposable items only.

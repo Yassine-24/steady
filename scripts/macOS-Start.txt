@@ -1,7 +1,9 @@
-Steady 0.1.0   •   Apple Silicon preview
+Steady 0.2.0   •   Apple Silicon preview
 macOS Sonoma 14.4 or later
 
 Copy Steady to Applications and open it. This local preview has not been notarized for public distribution. Quit earlier copies from the waveform menu before opening this one.
+
+Choose Mouse or Trackpad in Settings. Switching pauses assistance. Each has its own movement and click settings. To try the tuned notch, complete the resting test and save a calibration. If Steady finds a consistent pattern, choose Tuned notch in Stabilization.
 
 Start in Steady Lab. The three paths show a straight movement, simulated oscillation and the filtered output. Try targets to practice in the window. You can compare two settings in Calibration. Both tools work while Steady is paused, without Accessibility access.
 

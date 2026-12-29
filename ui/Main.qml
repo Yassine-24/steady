@@ -19,6 +19,7 @@ ApplicationWindow {
     readonly property color side: dark ? "#1f222b" : "#edf0f6"
     readonly property color panel: dark ? "#222631" : "#ffffff"
     readonly property color edge: dark ? "#383f4d" : "#dfe4ed"
+    readonly property color outline: dark ? "#78869d" : "#8491a6"
     readonly property color track: dark ? "#475063" : "#dee5ee"
     readonly property color ink: dark ? "#f6f8fd" : "#161e30"
     readonly property color muted: dark ? "#b3bdcf" : "#57647a"
@@ -26,7 +27,7 @@ ApplicationWindow {
     readonly property color hover: dark ? "#303748" : "#e5ebf5"
     readonly property color tint: dark ? "#233c60" : "#e8f0ff"
     readonly property color red: dark ? "#ff979e" : "#b51c32"
-    readonly property string keys: Qt.platform.os === "osx" ? "⌃  ⌥  " : "Ctrl + Alt + "
+    readonly property string keys: Qt.platform.os === "osx" ? "Control + Option + " : "Ctrl + Alt + "
     readonly property var pages: ["Overview", "Stabilization", "Click assist", "Calibration", "Steady Lab", "Activity", "Profiles", "Settings"]
     readonly property var icons: ["home", "wave", "mouse", "target", "lab", "chart", "person", "sliders"]
     property string notice: ""
@@ -38,7 +39,10 @@ ApplicationWindow {
         hideNote.restart();
     }
     function reveal() {
-        show();
+        if (visibility === Window.Minimized)
+            showNormal();
+        else
+            show();
         raise();
         requestActivate();
     }
@@ -50,6 +54,13 @@ ApplicationWindow {
             access.open();
         else
             bridge.enable(trial);
+    }
+    function editShortcuts() {
+        select(7);
+        Qt.callLater(function () {
+            if (root.page === 7 && body.item)
+                body.item.focusShortcuts();
+        });
     }
     function select(i) {
         if (i !== page) {
@@ -76,9 +87,13 @@ ApplicationWindow {
     }
     Connections {
         target: bridge
-        function onNeedsAccess() {
-            access.wantTrial = true;
+        function onNeedsAccess(trial) {
+            access.wantTrial = trial;
             access.open();
+        }
+        function onLive() {
+            if (bridge.state && access.opened)
+                access.close();
         }
         function onShowWindow() {
             root.reveal();
@@ -229,6 +244,7 @@ ApplicationWindow {
             anchors.leftMargin: parent.pad
             anchors.rightMargin: parent.pad
             Txt {
+                id: pageTitle
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.verticalCenterOffset: 8
                 text: root.pages[root.page]
@@ -237,17 +253,29 @@ ApplicationWindow {
                 font.letterSpacing: -.8
             }
             RowLayout {
+                anchors.left: pageTitle.right
+                anchors.leftMargin: 12
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.verticalCenterOffset: 8
-                spacing: 14
+                spacing: 10
+                Item { Layout.fillWidth: true }
                 Txt {
                     text: bridge.profile
                     quiet: true
+                    Layout.minimumWidth: 0
                     Layout.preferredWidth: Math.min(175, implicitWidth + 6)
                     wrapMode: Text.NoWrap
                     elide: Text.ElideRight
                     maximumLineCount: 1
+                }
+                Act {
+                    visible: !root.session && root.page !== 7
+                    plain: true
+                    symbol: bridge.cfg.device
+                    text: bridge.deviceName
+                    Accessible.name: "Change input device. Current device is " + bridge.deviceName
+                    onClicked: root.select(7)
                 }
                 Rectangle {
                     implicitWidth: tag.implicitWidth + 24
@@ -289,7 +317,10 @@ ApplicationWindow {
             contentHeight: body.height + 36
             clip: true
             boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: ScrollBar {}
+            ScrollBar.vertical: ScrollBar {
+                policy: scroll.contentHeight > scroll.height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
+                width: 14
+            }
             Loader {
                 id: body
                 // Native delivery can route Esc to the focused item directly.

@@ -99,7 +99,7 @@ Rectangle {
             px: 14
             color: root.dark ? "#d1e1fc" : "#405878"
             Layout.maximumWidth: parent.parent.width * .51
-            text: bridge.state === 3 ? "Click to drop, or pause to cancel." : bridge.state ? "Press " + root.keys + bridge.cfg.pauseKey + " to pause at any time." : "Steadier movement and more precise clicks."
+            text: bridge.state === 3 ? "Click to drop. Pause to request cancellation." : bridge.state ? "Press " + root.keys + bridge.cfg.pauseKey + " to pause." : "Enable until you pause, or try movement smoothing for 30 seconds."
         }
         RowLayout {
             Layout.topMargin: 12

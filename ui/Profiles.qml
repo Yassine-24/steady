@@ -14,7 +14,7 @@ ColumnLayout {
             heavy: true
         }
         Txt {
-            text: "Your mouse and trackpad use the same active profile. Switching profiles pauses assistance."
+            text: "Each profile remembers separate mouse and trackpad settings. Switching profiles pauses assistance."
             quiet: true
             Layout.fillWidth: true
         }
@@ -122,7 +122,7 @@ ColumnLayout {
         Layout.fillWidth: true
         visible: !!p.confirm
         Txt {
-            text: p.confirm + " “" + bridge.profile + "”? This clears its settings and activity."
+            text: p.confirm + " “" + bridge.profile + "”? This clears settings and activity for both devices."
             Layout.fillWidth: true
         }
         RowLayout {

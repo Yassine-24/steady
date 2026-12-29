@@ -23,6 +23,8 @@ Item {
             arrow: "M9 6 L15 12 L9 18",
             right: "M4 12 H20 M14 6 L20 12 L14 18",
             plus: "M12 4 V20 M4 12 H20",
+            minus: "M4 12 H20",
+            trackpad: "M5 4 H19 Q22 4 22 7 V17 Q22 20 19 20 H5 Q2 20 2 17 V7 Q2 4 5 4 Z M2 15 H22 M12 15 V20",
             check: "M4 12 L10 18 L20 6",
             power: "M12 3 V11 M6 6 A9 9 0 1 0 18 6",
             pause: "M8 5 V19 M16 5 V19",

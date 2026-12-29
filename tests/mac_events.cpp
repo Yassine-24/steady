@@ -64,6 +64,31 @@ int main() {
     CHECK(m.send(kCGEventLeftMouseDragged, hover + 12));
     CHECK(m.send(kCGEventLeftMouseUp, hover + 12));
 
+    // A filtered hover can lag more than the lock radius behind a fast move.
+    // The physical drag and release still report the original location.
+    m.pointer.clear();
+    const auto original = m.settings;
+    m.settings.algorithm = 1;
+    m.settings.strength = .5;
+    CHECK(m.send(kCGEventMouseMoved, 0));
+    CHECK(m.send(kCGEventMouseMoved, 50));
+    auto aligned = m.point.x;
+    CHECK(50 - aligned > m.settings.lockRadius && 50 - aligned < 40);
+    CHECK(m.send(kCGEventLeftMouseDown, 50) && m.point.x == aligned);
+    CHECK(!m.send(kCGEventLeftMouseDragged, 51));
+    m.time += 300000000;
+    CHECK(m.send(kCGEventLeftMouseUp, 50) && m.point.x == aligned);
+    m.settings = original;
+
+    // A user who enables assistance while holding a button can release it,
+    // then click immediately without the new press being treated as a repeat.
+    m.pointer.clear();
+    CHECK(m.send(kCGEventLeftMouseUp, 35));
+    CHECK(m.send(kCGEventLeftMouseDown, 35));
+    CHECK(m.send(kCGEventLeftMouseUp, 35));
+    CHECK(!m.send(kCGEventLeftMouseDown, 35));
+    CHECK(!m.send(kCGEventLeftMouseUp, 35));
+
     // A timeout, a scroll or another device must not mutate a pending pickup.
     m.pointer.clear();
     m.pointer.armed = true;

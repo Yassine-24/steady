@@ -4,13 +4,69 @@ Steady is an offline desktop utility for people who want more control over invol
 
 **Development preview.** Steady starts paused. The Lab and calibration run inside the window without granting system access. System input correction is experimental. Do not rely on drag cancellation for consequential work until it has been tested with your apps.
 
+## Set up Steady
+
+### macOS
+
+1. Install Xcode and its command-line tools (run `xcode-select --install` if needed), [CMake 3.24 or later](https://cmake.org/download/), [Ninja](https://ninja-build.org/), and Python 3. In the Qt Online Installer, select Qt 6.12.1 for macOS, then choose the desktop kit and the Qt Quick, Quick Controls, SVG, Widgets, Test, and Network modules. Qt’s [official macOS installation guide](https://doc.qt.io/qt-6.12/macos-installation.html) explains how to install it with the Qt Online Installer.
+2. Clone this repository and enter the checkout.
+
+   ```sh
+   git clone https://github.com/Yassine-24/steady.git
+   cd steady
+   ```
+
+3. Point `QT_ROOT` to the installed Qt folder. The path must contain `bin`, `lib`, and `qml`.
+
+   ```sh
+   export QT_ROOT="$HOME/Qt/6.12.1/macos"
+   test -d "$QT_ROOT/qml" || { echo "Set QT_ROOT to your Qt 6.12.1 macOS installation" >&2; exit 1; }
+   ```
+
+4. Configure, build, and run the automated checks. Then open the local app.
+
+   ```sh
+   cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+     -DCMAKE_PREFIX_PATH="$QT_ROOT" -DCMAKE_OSX_ARCHITECTURES=arm64
+   cmake --build build
+   ctest --test-dir build --output-on-failure
+   open build/Steady.app
+   ```
+
+The source build has a separate bundle identifier from the signed preview, so it may ask for Accessibility permission again. To build a signed local preview and installer archive, follow [Build for macOS](#build-for-macos) below.
+
+### Windows
+
+1. Install Visual Studio 2022 with **Desktop development with C++**, plus CMake, PowerShell, and [7-Zip](https://www.7-zip.org/).
+2. Clone the repository in PowerShell and enter the checkout.
+
+   ```powershell
+   git clone https://github.com/Yassine-24/steady.git
+   Set-Location steady
+   ```
+
+3. Run the build script. It downloads Qt 6.12.1 MSVC packages, verifies their SHA-256 hashes, builds Steady, runs the tests, and checks a clean extracted preview.
+
+   ```powershell
+   ./scripts/build_windows.ps1
+   ```
+
+4. Find the preview archive and checksum in `dist/`. Extract `Steady-windows-x64.zip` to a new folder and open `Steady/App/Steady.exe`. See [Start here](scripts/Windows-Start.txt) for the runtime installer and first-run notes.
+
 ## Try it
 
-1. Open **Steady Lab**. Compare the orange simulated movement and blue filtered movement. Change the filter, frequency, amplitude, and strength. The tuned notch knows the simulated frequency and is available only in the Lab.
-2. Choose **Try targets**. Click the rings with the small dot. View first-click accuracy and average time to a successful click in **Activity**.
-3. Open **Calibration** and choose Quick or Comprehensive. Click Start and hold inside the target for ten seconds. Quick adds a target round. Comprehensive also includes tracing, clicks, and two drag placements. Try A and B and save either one or keep your settings.
-4. Use **Profiles** to copy a setup, switch to another profile, or reset. Each profile shares its settings between mouse and trackpad. Steady saves settings and up to 20 result summaries per profile in a local JSON file under the app data directory. Raw calibration positions stay in memory during the exercise.
+Start in **Settings** and select **Mouse** or **Trackpad**. The selector is manual. Switching modes pauses assistance. Each profile remembers both setups, including smoothing, click options and calibration. Mouse starts at 55% and 5 points of click tolerance. Trackpad starts at 42% and 3 points. Use the minus and plus buttons for adjustments without dragging. Appearance, shortcuts and recent activity are shared across modes within each profile.
+
+
+1. Open **Steady Lab**. Compare the orange simulated movement and blue filtered movement. Change the filter, frequency, amplitude, and strength. With no saved tune, the Lab matches its notch to the simulation. With a saved tune, the Lab uses your measured frequency.
+2. Choose **Try targets**. Click the rings with the small dot. Added shake is optional. View first-click accuracy and average time to a successful click in **Activity**.
+3. Open **Calibration** and choose Quick or Full. Click Start once and rest your hand for ten seconds. Quick adds a target round. Full also includes tracing, clicks, and two drag placements. Try A and B and save either one or keep your settings.
+4. Use **Profiles** to copy a setup, switch to another profile, or reset. The first launch imports the original profile into Mouse and keeps profiles.json intact. New changes go to profiles-v2.json. Steady saves settings and up to 20 result summaries per profile in a local JSON file under the app data directory. Raw calibration positions stay in memory during the exercise.
 5. For the optional Mac system trial, choose **Try for 30s**. It adjusts movement only. Click protection and assisted dragging require full assistance. Allow Accessibility in System Settings if you want Steady to modify pointer events. You may need to reopen the app after granting access. First test on a disposable file. Check that the pointer, hover, and click agree.
+
+### Optional tuned notch
+
+Complete the resting test and save A or B. If both halves of the hold show a consistent repeating pattern, **Stabilization → Tuned notch** becomes available for this device. Choose it to target the measured frequency. Adaptive remains the default. A skipped hold preserves the previous tune. Saving a new hold without a reliable peak clears that tune and falls back to Adaptive if needed.
 
 ### If Steady still asks for access
 
@@ -63,6 +119,10 @@ ctest --test-dir build-core --output-on-failure
 ```
 
 The C++20 engine in `core/` accepts timestamped coordinates. The Qt interface and the native input adapter use the same filters. The Mac event tap runs on a dedicated thread. Chart drawing, frequency estimation, and file writes stay outside the event callback.
+
+## Benchmarks
+
+See [measured results](docs/RESULTS.md), [target replays](docs/BENCHMARK.md), [irregular input and confirmation](docs/ROBUSTNESS.md), and [calibration and notch](docs/NOTCH.md). Simulated results compare algorithms and presets on identical inputs.
 
 ## Release status
 
